@@ -9,6 +9,9 @@
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use victory_core::i18n::tr;
+use victory_core::ui_format;
+
 use crate::modules::xuser;
 use crate::runtime::Title;
 
@@ -88,26 +91,26 @@ pub fn xuid_for(name: &str) -> u64 {
 pub fn validate_name(raw: &str) -> Result<String, String> {
     let name = raw.trim();
     if name.is_empty() {
-        return Err("Profile name cannot be empty.".to_owned());
+        return Err(tr("Profile name cannot be empty.").to_owned());
     }
     if name.len() > MAX_NAME_LEN {
-        return Err(format!("Profile name must be at most {MAX_NAME_LEN} characters."));
+        return Err(ui_format!("Profile name must be at most {MAX_NAME_LEN} characters.", MAX_NAME_LEN = MAX_NAME_LEN));
     }
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
     {
-        return Err("Use only letters, numbers, spaces, hyphens (-), or underscores (_).".to_owned());
+        return Err(tr("Use only letters, numbers, spaces, hyphens (-), or underscores (_).").to_owned());
     }
     if name.eq_ignore_ascii_case(DEFAULT_NAME) || name.eq_ignore_ascii_case(DEFAULT_GAMERTAG) {
-        return Err(format!("\"{name}\" is reserved for the default profile."));
+        return Err(ui_format!("\"{name}\" is reserved for the default profile.", name = name));
     }
     const RESERVED: [&str; 22] = [
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
         "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     if RESERVED.iter().any(|r| name.eq_ignore_ascii_case(r)) {
-        return Err(format!("\"{name}\" is a reserved Windows name."));
+        return Err(ui_format!("\"{name}\" is a reserved Windows name.", name = name));
     }
     Ok(name.to_owned())
 }
@@ -205,18 +208,18 @@ pub fn create(
     let name = validate_name(raw_name)?;
     let existing = list(title_data_dir);
     if existing.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
-        return Err(format!("A profile named \"{name}\" already exists."));
+        return Err(ui_format!("A profile named \"{name}\" already exists.", name = name));
     }
     let dst = title_data_dir.join(PROFILES_SUBDIR).join(&name);
     std::fs::create_dir_all(&dst)
-        .map_err(|e| format!("Could not create profile folder {}: {e}", dst.display()))?;
+        .map_err(|e| ui_format!("Could not create profile folder {}: {e}", dst.display(), e = e))?;
     if let Some(src_name) = copy_from {
         let src = saves_dir_for(title_data_dir, src_name);
         if src.is_dir()
             && let Err(e) = copy_dir_recursive(&src, &dst)
         {
             let _ = std::fs::remove_dir_all(&dst);
-            return Err(format!("Could not copy saves from \"{src_name}\": {e}"));
+            return Err(ui_format!("Could not copy saves from \"{src_name}\": {e}", src_name = src_name, e = e));
         }
     }
     Ok(inspect(&name, false, dst))
@@ -230,7 +233,7 @@ pub fn rename(
     new_raw_name: &str,
 ) -> Result<ProfileInfo, String> {
     if is_default_name(old_name) {
-        return Err("The Default profile cannot be renamed.".to_owned());
+        return Err(tr("The Default profile cannot be renamed.").to_owned());
     }
     let old_clean = validate_name(old_name)?;
     let new_clean = validate_name(new_raw_name)?;
@@ -240,7 +243,7 @@ pub fn rename(
         .iter()
         .find(|p| !p.is_default && p.name.eq_ignore_ascii_case(&old_clean))
     else {
-        return Err(format!("Profile \"{old_clean}\" does not exist."));
+        return Err(ui_format!("Profile \"{name}\" does not exist.", name = old_clean));
     };
 
     let profiles_root = title_data_dir.join(PROFILES_SUBDIR);
@@ -259,41 +262,41 @@ pub fn rename(
             .map_or(0, |d| d.as_nanos());
         let tmp = profiles_root.join(format!(".rename-tmp-{}-{stamp}", std::process::id()));
         std::fs::rename(&src, &tmp)
-            .map_err(|e| format!("Could not rename profile \"{}\": {e}", current.name))?;
+            .map_err(|e| ui_format!("Could not rename profile \"{}\": {e}", current.name, e = e))?;
         if let Err(e) = std::fs::rename(&tmp, &dst) {
             let _ = std::fs::rename(&tmp, &src);
-            return Err(format!("Could not rename profile \"{}\" to \"{new_clean}\": {e}", current.name));
+            return Err(ui_format!("Could not rename profile \"{}\" to \"{new_clean}\": {e}", current.name, new_clean = new_clean, e = e));
         }
         return Ok(inspect(&new_clean, false, dst));
     }
 
     if existing.iter().any(|p| p.name.eq_ignore_ascii_case(&new_clean)) {
-        return Err(format!("A profile named \"{new_clean}\" already exists."));
+        return Err(ui_format!("A profile named \"{name}\" already exists.", name = new_clean));
     }
 
     std::fs::rename(&src, &dst)
-        .map_err(|e| format!("Could not rename profile \"{}\" to \"{new_clean}\": {e}", current.name))?;
+        .map_err(|e| ui_format!("Could not rename profile \"{}\" to \"{new_clean}\": {e}", current.name, new_clean = new_clean, e = e))?;
     Ok(inspect(&new_clean, false, dst))
 }
 
 /// Deletes a custom save profile. Refuses to delete `"Default"`.
 pub fn delete(title_data_dir: &Path, name: &str) -> Result<(), String> {
     if is_default_name(name) {
-        return Err("The Default profile cannot be deleted.".to_owned());
+        return Err(tr("The Default profile cannot be deleted.").to_owned());
     }
     let clean = validate_name(name)?;
     let dir = title_data_dir.join(PROFILES_SUBDIR).join(&clean);
     if !dir.is_dir() {
-        return Err(format!("Profile \"{clean}\" does not exist."));
+        return Err(ui_format!("Profile \"{name}\" does not exist.", name = clean));
     }
     std::fs::remove_dir_all(&dir)
-        .map_err(|e| format!("Could not delete profile \"{clean}\": {e}"))
+        .map_err(|e| ui_format!("Could not delete profile \"{clean}\": {e}", clean = clean, e = e))
 }
 
 /// Human-friendly byte size for save data display.
 pub fn format_size(bytes: u64) -> String {
     if bytes == 0 {
-        return "Empty".to_owned();
+        return tr("Empty").to_owned();
     }
     const KIB: f64 = 1024.0;
     const MIB: f64 = 1024.0 * 1024.0;

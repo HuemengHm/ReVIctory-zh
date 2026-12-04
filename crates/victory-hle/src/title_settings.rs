@@ -24,6 +24,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 
+use victory_core::i18n::{Message, tr};
+use victory_core::message_format;
 use victory_gpu::overlay::feed::TitleKnob;
 use victory_loader::settings_hook;
 use victory_loader::title_quality::{KNOBS, TITLE};
@@ -121,11 +123,11 @@ fn run(base: usize) {
 }
 
 /// Whether the overlay's menu can change the levels, or why not.
-fn editable() -> Result<(), String> {
+fn editable() -> Result<(), Message> {
     match settings_hook::hooked() {
         Some(Ok(())) => Ok(()),
-        Some(Err(why)) => Err(format!("Read-only: {why}.")),
-        None => Err("Read-only: VICTORY_TITLE_SETTINGS_EDIT=0 at launch. Start the game without it to change these here (the game applies them itself).".to_owned()),
+        Some(Err(why)) => Err(message_format!("Read-only: {why}.", why = tr(why))),
+        None => Err("Read-only: VICTORY_TITLE_SETTINGS_EDIT=0 at launch. Start the game without it to change these here (the game applies them itself).".into()),
     }
 }
 
@@ -245,9 +247,9 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
         if path == Path::Fallback {
             apply_requested(base, manager, !changed)?;
         }
-        Ok::<_, String>((what, changed))
+        Ok::<_, Message>((what, changed))
     })
-    .unwrap_or_else(|_| Err("a panic in our code".to_owned()));
+    .unwrap_or_else(|_| Err("a panic in our code".into()));
     let by = match path {
         Path::Update => "the game's settings update",
         Path::Fallback => "our forced apply",
@@ -257,15 +259,15 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
             let set: Vec<(&'static str, u32)> = changes.to_vec();
             *EXPECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), set));
             tracing::info!(levels = %what, by, "menu: the title's quality levels asked of its settings request; reading them back");
-            title_settings_outcome(Outcome::Waiting, format!("Taken by {by}: {what}; reading the levels back."));
+            title_settings_outcome(Outcome::Waiting, message_format!("Taken by {by}: {what}; reading the levels back.", by = tr(by), what = what));
         }
         Ok((what, false)) => {
             tracing::info!(levels = %what, by, "menu: the title's settings request saw no change (forced apply ran)");
-            title_settings_outcome(Outcome::Applied, format!("Applied ({what})."));
+            title_settings_outcome(Outcome::Applied, message_format!("Applied ({what}).", what = what));
         }
         Err(why) => {
-            tracing::warn!(why, by, "title settings: the menu's levels not asked of the title");
-            title_settings_outcome(Outcome::Refused, format!("Not applied: {why}."));
+            tracing::warn!(why = %why, by, "title settings: the menu's levels not asked of the title");
+            title_settings_outcome(Outcome::Refused, message_format!("Not applied: {why}.", why = why));
         }
     }
 }
@@ -273,7 +275,7 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
 /// What the update does with +0x2488 set: apply +0xf40 (unless a deferred
 /// apply waits), then clear the flag. When `force_now` is true (user clicked
 /// Apply with no new delta), still invokes the apply routine directly.
-fn apply_requested(base: usize, manager: *mut u8, force_now: bool) -> Result<(), String> {
+fn apply_requested(base: usize, manager: *mut u8, force_now: bool) -> Result<(), Message> {
     // SAFETY: the manager's flags, on the thread its update runs on.
     let flagged = unsafe { manager.add(settings_hook::APPLY_FLAG).read() } != 0;
     if !flagged && !force_now {
@@ -308,15 +310,16 @@ fn check_expected(now: &[u32]) {
         if live == *value {
             held.push(format!("{name} {value}"));
         } else {
-            lost.push(format!("{name} is {live}, not {value}"));
+            lost.push(message_format!("{name} is {live}, not {value}", name = name, live = live, value = value));
         }
     }
     if lost.is_empty() {
         tracing::info!(levels = %held.join(", "), "title settings: the levels asked for hold");
-        title_settings_outcome(Outcome::Applied, format!("Applied: {}.", held.join(", ")));
+        title_settings_outcome(Outcome::Applied, message_format!("Applied: {}.", held.join(", ")));
     } else {
-        tracing::warn!(lost = %lost.join(", "), "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
-        title_settings_outcome(Outcome::Refused, format!("The game did not keep them: {}.", lost.join(", ")));
+        let details = Message::new(|| lost.iter().map(Message::as_str).collect::<Vec<_>>().join(", "));
+        tracing::warn!(lost = %details, "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
+        title_settings_outcome(Outcome::Refused, message_format!("The game did not keep them: {}.", details));
     }
     *expected = None;
 }
@@ -327,14 +330,14 @@ struct Wrapper([u8; settings_hook::WRAPPER_LEN.next_multiple_of(16)]);
 
 /// Asks the title of the image at `base` for `changes` through the request
 /// of `manager`, on the thread of its settings update.
-fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Result<(String, bool), String> {
+fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Result<(Message, bool), Message> {
     // The manager is the one the request belongs to: its vtable's slot holds
     // the request's thunk (compared at load with the request itself).
     let vtable = peek(manager as usize, 8).ok_or("the manager cannot be read")? as usize;
     if vtable != base + settings_hook::VTABLE_AT
         || peek(vtable + settings_hook::REQUEST_SLOT, 8) != Some((base + settings_hook::TITLE.thunk_at) as u64)
     {
-        return Err("the settings manager is not the one expected".to_owned());
+        return Err("the settings manager is not the one expected".into());
     }
     let mut wrapper = Box::new(Wrapper([0; settings_hook::WRAPPER_LEN.next_multiple_of(16)]));
     let mut said = Vec::new();
@@ -355,7 +358,7 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
         }
     }
     if said.is_empty() {
-        return Ok(("nothing to apply".to_owned(), false));
+        return Ok(("nothing to apply".into(), false));
     }
     type Request = unsafe extern "system" fn(*mut u8, *const u8) -> u8;
     // SAFETY: the title's request function (its bytes compared at load), as
@@ -365,7 +368,7 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
         let request: Request = std::mem::transmute::<usize, Request>(base + settings_hook::TITLE.request_at);
         request(manager, wrapper.0.as_ptr()) & 1 != 0
     };
-    Ok((said.join(", "), changed))
+    Ok((said.join(", ").into(), changed))
 }
 
 #[cfg(test)]
@@ -420,7 +423,7 @@ mod tests {
             current.add(shadow).cast::<u32>().write(0);
             current.add(tiles).cast::<u32>().write(2);
             let said = request(base, m, &[("directionalShadowQuality", 3), ("noSuchLevel", 1), ("localShadowQuality", 9)]).unwrap();
-            assert_eq!(said, ("directionalShadowQuality 0 -> 3".to_owned(), true));
+            assert_eq!((said.0.as_str(), said.1), ("directionalShadowQuality 0 -> 3", true));
             // The copy had the new level and the old one where the value was
             // refused; the current settings are as they were.
             assert_eq!(m.add(0x10).cast::<u32>().read(), 3);

@@ -38,6 +38,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
+use victory_core::i18n::{Message, tr};
+use victory_core::{message_format, ui_format};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -625,7 +627,7 @@ static API: OnceLock<Option<Api>> = OnceLock::new();
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 static FRAME_COUNTER: AtomicU32 = AtomicU32::new(1);
 static LAST_FG_STATUS: AtomicU32 = AtomicU32::new(0);
-static FG_STATUS_TEXT: Mutex<Option<String>> = Mutex::new(None);
+static FG_STATUS_TEXT: Mutex<Option<Message>> = Mutex::new(None);
 
 /// Holds Streamline COM proxy interfaces alive for the lifetime of the device.
 ///
@@ -793,27 +795,27 @@ pub fn fg_status_line() -> Option<(String, bool)> {
     if !fg_requested() {
         return None;
     }
-    let text = FG_STATUS_TEXT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let text = FG_STATUS_TEXT.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(ToString::to_string);
     if fg_ready() {
         let state = RUNTIME.lock().unwrap_or_else(|e| e.into_inner());
         let mult = fg_multiplier().min(state.dlssg_max_gen.saturating_add(1).max(2));
         let msg = if let Some(t) = text {
             t
         } else if state.dlssg_active {
-            format!("NVIDIA DLSS Frame Generation ({mult}x + Reflex)")
+            ui_format!("NVIDIA DLSS Frame Generation ({mult}x + Reflex)", mult = mult)
         } else {
-            format!("NVIDIA DLSS Frame Generation ({mult}x, standby)")
+            ui_format!("NVIDIA DLSS Frame Generation ({mult}x, standby)", mult = mult)
         };
         Some((msg, true))
     } else {
         Some((
-            text.unwrap_or_else(|| "NVIDIA DLSS Frame Generation unavailable (missing Streamline DLLs or unsupported GPU)".to_owned()),
+            text.unwrap_or_else(|| tr("NVIDIA DLSS Frame Generation unavailable (missing Streamline DLLs or unsupported GPU)").to_owned()),
             false,
         ))
     }
 }
 
-fn set_fg_status(text: impl Into<String>) {
+fn set_fg_status(text: impl Into<Message>) {
     *FG_STATUS_TEXT.lock().unwrap_or_else(|e| e.into_inner()) = Some(text.into());
 }
 
@@ -956,7 +958,7 @@ fn init_api(device: &ID3D12Device) -> Option<Api> {
     if module.is_null() {
         let err = std::io::Error::last_os_error();
         tracing::warn!(path = %dll_path.display(), error = %err, "could not load sl.interposer.dll");
-        set_fg_status(format!("Failed to load sl.interposer.dll: {err}"));
+        set_fg_status(message_format!("Failed to load sl.interposer.dll: {err}", err = err));
         return None;
     }
 
@@ -1063,7 +1065,7 @@ fn init_api(device: &ID3D12Device) -> Option<Api> {
     let res = unsafe { init(&prefs, ffi::SDK_VERSION) };
     if res != ffi::RESULT_OK {
         tracing::warn!(res, dir = %dir.display(), "Streamline slInit failed");
-        set_fg_status(format!("Streamline slInit failed (code {res})"));
+        set_fg_status(message_format!("Streamline slInit failed (code {res})", res = res));
         return None;
     }
     INITIALIZED.store(true, Relaxed);
@@ -1113,7 +1115,7 @@ fn init_api(device: &ID3D12Device) -> Option<Api> {
     let dev_res = unsafe { set_d3d_device(device.as_raw()) };
     if dev_res != ffi::RESULT_OK {
         tracing::warn!(dev_res, "Streamline slSetD3DDevice failed");
-        set_fg_status(format!("Streamline slSetD3DDevice failed (code {dev_res})"));
+        set_fg_status(message_format!("Streamline slSetD3DDevice failed (code {dev_res})", dev_res = dev_res));
         return None;
     }
 
@@ -1603,7 +1605,7 @@ impl DlssSwap {
             let res = (api.upgrade_interface)(&mut raw);
             if res != ffi::RESULT_OK || raw.is_null() || raw == factory.as_raw() {
                 tracing::warn!(res, "Streamline: slUpgradeInterface(IDXGIFactory2) failed; disabling DLSS Frame Generation");
-                set_fg_status(format!("Streamline factory upgrade failed (code {res})"));
+                set_fg_status(message_format!("Streamline factory upgrade failed (code {res})", res = res));
                 return None;
             }
             let proxy_factory = IDXGIFactory2::from_raw(raw);
@@ -1614,7 +1616,7 @@ impl DlssSwap {
                 Ok(sc) => sc,
                 Err(e) => {
                     tracing::warn!(error = %e, "Streamline: proxy CreateSwapChainForHwnd failed");
-                    set_fg_status(format!("DLSS-G swap chain creation failed: {e}"));
+                    set_fg_status(message_format!("DLSS-G swap chain creation failed: {err}", err = e));
                     return None;
                 }
             };
@@ -1687,7 +1689,7 @@ impl DlssSwap {
             max_multiplier = max_gen + 1,
             "NVIDIA DLSS Frame Generation swap chain active (toggles live in F1 menu)"
         );
-        set_fg_status(format!("NVIDIA DLSS Frame Generation ({mult}x + Reflex)"));
+        set_fg_status(message_format!("NVIDIA DLSS Frame Generation ({mult}x + Reflex)", mult = mult));
 
         Some((
             Self {

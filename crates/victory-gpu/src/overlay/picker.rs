@@ -7,6 +7,8 @@
 //! or mouse. While open, [`super::captured`] returns `true` so all title input
 //! is cleanly paused.
 
+use victory_core::{i18n::tr, ui_format};
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex};
@@ -160,32 +162,32 @@ pub fn push_nav(nav: PadNav) {
 fn validate_inline_name(raw: &str, entries: &[PickerEntry], ignore_name: Option<&str>) -> Result<String, String> {
     let name = raw.trim();
     if name.is_empty() {
-        return Err("Enter a profile name.".to_owned());
+        return Err(tr("Enter a profile name.").to_owned());
     }
     if name.len() > 24 {
-        return Err("Name must be 24 characters or fewer.".to_owned());
+        return Err(tr("Name must be 24 characters or fewer.").to_owned());
     }
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
     {
-        return Err("Use letters, numbers, spaces, - or _ only.".to_owned());
+        return Err(tr("Use letters, numbers, spaces, - or _ only.").to_owned());
     }
     if name.eq_ignore_ascii_case("Default") || name.eq_ignore_ascii_case("Player") {
-        return Err(format!("\"{name}\" is reserved for the default profile."));
+        return Err(ui_format!("\"{name}\" is reserved for the default profile.", name = name));
     }
     const RESERVED: [&str; 22] = [
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
         "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     if RESERVED.iter().any(|r| name.eq_ignore_ascii_case(r)) {
-        return Err(format!("\"{name}\" is a reserved Windows name."));
+        return Err(ui_format!("\"{name}\" is a reserved Windows name.", name = name));
     }
     if entries.iter().any(|e| {
         e.name.eq_ignore_ascii_case(name)
             && !ignore_name.is_some_and(|ign| e.name.eq_ignore_ascii_case(ign))
     }) {
-        return Err(format!("Profile \"{name}\" already exists."));
+        return Err(ui_format!("Profile \"{name}\" already exists.", name = name));
     }
     Ok(name.to_owned())
 }
@@ -361,10 +363,14 @@ pub(crate) fn draw(ctx: &egui::Context) {
 
             // Header
             ui.horizontal(|ui| {
-                ui.label(RichText::new("ACCOUNT PICKER").font(FontId::proportional(19.0)).strong().color(TEXT));
+                ui.label(RichText::new(tr("ACCOUNT PICKER")).font(FontId::proportional(19.0)).strong().color(TEXT));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(
-                        RichText::new(format!("{} PROFILE{}", session.entries.len(), if session.entries.len() == 1 { "" } else { "S" }))
+                        RichText::new(if session.entries.len() == 1 {
+                            tr("1 PROFILE").to_owned()
+                        } else {
+                            ui_format!("{} PROFILES", session.entries.len())
+                        })
                             .font(FontId::proportional(11.0))
                             .strong()
                             .color(ROSE),
@@ -373,9 +379,9 @@ pub(crate) fn draw(ctx: &egui::Context) {
             });
             ui.add_space(2.0);
             let subtitle = match &session.mode {
-                Mode::Create => "Create a new isolated save profile. Your Default saves stay untouched.".to_owned(),
-                Mode::Rename { old_name } => format!("Rename save profile \"{old_name}\" without losing its saves."),
-                Mode::List => "Choose a save profile. Each profile keeps its own separate saves.".to_owned(),
+                Mode::Create => tr("Create a new isolated save profile. Your Default saves stay untouched.").to_owned(),
+                Mode::Rename { old_name } => ui_format!("Rename save profile \"{old_name}\" without losing its saves.", old_name = old_name),
+                Mode::List => tr("Choose a save profile. Each profile keeps its own separate saves.").to_owned(),
             };
             ui.label(
                 RichText::new(subtitle)
@@ -389,13 +395,13 @@ pub(crate) fn draw(ctx: &egui::Context) {
 
             match session.mode.clone() {
                 Mode::Create => {
-                    ui.label(RichText::new("PROFILE NAME").font(FontId::proportional(11.0)).strong().color(DIM));
+                    ui.label(RichText::new(tr("PROFILE NAME")).font(FontId::proportional(11.0)).strong().color(DIM));
                     ui.add_space(4.0);
                     let resp = ui.add(
                         egui::TextEdit::singleline(&mut session.new_name)
                             .desired_width(ui.available_width())
                             .char_limit(24)
-                            .hint_text("e.g. Testing, Story, Modded"),
+                            .hint_text(tr("e.g. Testing, Story, Modded")),
                     );
                     if session.focus_input {
                         resp.request_focus();
@@ -406,7 +412,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                     ui.add_space(10.0);
                     ui.checkbox(
                         &mut session.copy_from_active,
-                        RichText::new(format!("Copy current saves from \"{}\"", session.active_name))
+                        RichText::new(ui_format!("Copy current saves from \"{}\"", session.active_name))
                             .font(FontId::proportional(13.0))
                             .color(TEXT),
                     );
@@ -419,7 +425,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                     let mut submit = enter_submit;
                     ui.horizontal(|ui| {
                         let create_btn = egui::Button::new(
-                            RichText::new("CREATE & SWITCH").font(FontId::proportional(12.5)).strong().color(INK_DARK),
+                            RichText::new(tr("CREATE & SWITCH")).font(FontId::proportional(12.5)).strong().color(INK_DARK),
                         )
                         .fill(ROSE)
                         .corner_radius(CornerRadius::same(3));
@@ -428,7 +434,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                         }
                         ui.add_space(8.0);
                         let back_btn = egui::Button::new(
-                            RichText::new("BACK").font(FontId::proportional(12.5)).strong().color(TEXT),
+                            RichText::new(tr("BACK")).font(FontId::proportional(12.5)).strong().color(TEXT),
                         )
                         .fill(PANEL_DARK)
                         .stroke(Stroke::new(1.0_f32, BORDER_CRISP))
@@ -453,13 +459,13 @@ pub(crate) fn draw(ctx: &egui::Context) {
                     }
                 }
                 Mode::Rename { old_name } => {
-                    ui.label(RichText::new("NEW PROFILE NAME").font(FontId::proportional(11.0)).strong().color(DIM));
+                    ui.label(RichText::new(tr("NEW PROFILE NAME")).font(FontId::proportional(11.0)).strong().color(DIM));
                     ui.add_space(4.0);
                     let resp = ui.add(
                         egui::TextEdit::singleline(&mut session.new_name)
                             .desired_width(ui.available_width())
                             .char_limit(24)
-                            .hint_text("Enter new profile name"),
+                            .hint_text(tr("Enter new profile name")),
                     );
                     if session.focus_input {
                         resp.request_focus();
@@ -476,7 +482,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                     let mut submit = enter_submit;
                     ui.horizontal(|ui| {
                         let rename_btn = egui::Button::new(
-                            RichText::new("RENAME & SELECT").font(FontId::proportional(12.5)).strong().color(INK_DARK),
+                            RichText::new(tr("RENAME & SELECT")).font(FontId::proportional(12.5)).strong().color(INK_DARK),
                         )
                         .fill(ROSE)
                         .corner_radius(CornerRadius::same(3));
@@ -485,7 +491,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                         }
                         ui.add_space(8.0);
                         let back_btn = egui::Button::new(
-                            RichText::new("BACK").font(FontId::proportional(12.5)).strong().color(TEXT),
+                            RichText::new(tr("BACK")).font(FontId::proportional(12.5)).strong().color(TEXT),
                         )
                         .fill(PANEL_DARK)
                         .stroke(Stroke::new(1.0_f32, BORDER_CRISP))
@@ -538,7 +544,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                             let sub_fg = if is_selected { Color32::from_rgb(76, 56, 94) } else { DIM };
 
                             let title = if entry.is_default {
-                                format!("{}  (Default)", entry.gamertag)
+                                ui_format!("{}  (Default)", entry.gamertag)
                             } else {
                                 entry.gamertag.clone()
                             };
@@ -550,14 +556,11 @@ pub(crate) fn draw(ctx: &egui::Context) {
                                 fg,
                             );
                             let detail = if entry.files == 0 {
-                                "New game (no saves yet)".to_owned()
+                                tr("New game (no saves yet)").to_owned()
+                            } else if entry.files == 1 {
+                                ui_format!("{}  ·  1 file", entry.size_text)
                             } else {
-                                format!(
-                                    "{}  \u{00b7}  {} file{}",
-                                    entry.size_text,
-                                    entry.files,
-                                    if entry.files == 1 { "" } else { "s" }
-                                )
+                                ui_format!("{}  ·  {} files", entry.size_text, entry.files)
                             };
                             ui.painter().text(
                                 pos2(row_rect.left() + 14.0, row_rect.bottom() - 12.0),
@@ -579,7 +582,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                                 ui.painter().text(
                                     badge.center(),
                                     Align2::CENTER_CENTER,
-                                    "ACTIVE",
+                                    tr("ACTIVE"),
                                     FontId::proportional(10.0),
                                     badge_fg,
                                 );
@@ -616,7 +619,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                                 ui.painter().text(
                                     rbtn.center(),
                                     Align2::CENTER_CENTER,
-                                    "RENAME",
+                                    tr("RENAME"),
                                     FontId::proportional(9.5),
                                     rfg,
                                 );
@@ -668,7 +671,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                         ui.painter().text(
                             row_rect.center(),
                             Align2::CENTER_CENTER,
-                            "+  CREATE NEW PROFILE",
+                            tr("+  CREATE NEW PROFILE"),
                             FontId::proportional(12.5),
                             if is_selected { INK_DARK } else { TEAL },
                         );
@@ -692,13 +695,13 @@ pub(crate) fn draw(ctx: &egui::Context) {
                     .get(session.selected)
                     .is_some_and(|e| !e.is_default);
                 let hint = match &session.mode {
-                    Mode::Create => "[Enter] Create   \u{00b7}   [Esc / B] Back",
-                    Mode::Rename { .. } => "[Enter] Rename   \u{00b7}   [Esc / B] Back",
+                    Mode::Create => tr("[Enter] Create   \u{00b7}   [Esc / B] Back"),
+                    Mode::Rename { .. } => tr("[Enter] Rename   \u{00b7}   [Esc / B] Back"),
                     Mode::List if can_rename_sel => {
-                        "[\u{2191}\u{2193} / D-Pad] Move   \u{00b7}   [Enter / A] Select   \u{00b7}   [F2] Rename"
+                        tr("[\u{2191}\u{2193} / D-Pad] Move   \u{00b7}   [Enter / A] Select   \u{00b7}   [F2] Rename")
                     }
                     Mode::List => {
-                        "[\u{2191}\u{2193} / D-Pad] Move   \u{00b7}   [Enter / A] Select   \u{00b7}   [Esc / B] Cancel"
+                        tr("[\u{2191}\u{2193} / D-Pad] Move   \u{00b7}   [Enter / A] Select   \u{00b7}   [Esc / B] Cancel")
                     }
                 };
                 ui.label(
@@ -709,7 +712,7 @@ pub(crate) fn draw(ctx: &egui::Context) {
                 if session.mode == Mode::List {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let cancel_btn = egui::Button::new(
-                            RichText::new("CANCEL").font(FontId::proportional(11.0)).strong().color(SUBTEXT),
+                            RichText::new(tr("CANCEL")).font(FontId::proportional(11.0)).strong().color(SUBTEXT),
                         )
                         .fill(PANEL_DARK)
                         .stroke(Stroke::new(1.0_f32, BORDER_CRISP))

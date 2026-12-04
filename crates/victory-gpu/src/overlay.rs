@@ -19,6 +19,7 @@
 //! Hidden, a frame costs a look at two flags.
 
 pub mod feed;
+mod fonts;
 pub mod input;
 pub(crate) mod paint;
 pub mod picker;

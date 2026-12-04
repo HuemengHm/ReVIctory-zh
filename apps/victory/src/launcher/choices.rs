@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use victory_core::i18n::tr;
+use victory_core::ui_format;
 use victory_shader::emit::host::GpuVendor;
 
 pub(super) type Set = &'static [(&'static str, &'static str)];
@@ -293,14 +295,14 @@ impl Choices {
         if !self.series_s {
             return None;
         }
-        let held = "1920\u{00d7}1080 on Series S";
+        let held = tr("1920\u{00d7}1080 on Series S");
         let key = key.trim();
         if key.is_empty() {
-            return Some("1920\u{00d7}1080 (Series S \u{00b7} Default)".to_owned());
+            return Some(tr("1920\u{00d7}1080 (Series S \u{00b7} Default)").to_owned());
         }
         if key.eq_ignore_ascii_case("native") {
             let (w, h) = victory_loader::resolution::primary_monitor_size()?;
-            return (w > 1920 || h > 1080).then(|| format!("Native ({held})"));
+            return (w > 1920 || h > 1080).then(|| ui_format!("Native ({held})", held = held));
         }
         let (w, h) = victory_loader::resolution::parse_output(key)?;
         (w > 1920 || h > 1080).then(|| format!("{w}\u{00d7}{h} ({held})"))
@@ -783,8 +785,10 @@ mod tests {
         assert_eq!(ss["VICTORY_OUTPUT"], "1920x1080");
         // (And the output list says so for the entries that do not stand there.)
         let s_mode = Choices { series_s: true, ..Choices::default() };
-        assert_eq!(s_mode.series_s_output_label("").as_deref(), Some("1920\u{00d7}1080 (Series S \u{00b7} Default)"));
-        assert_eq!(s_mode.series_s_output_label("2560x1440").as_deref(), Some("2560\u{00d7}1440 (1920\u{00d7}1080 on Series S)"));
+        victory_core::i18n::with_language(victory_core::i18n::Language::English, || {
+            assert_eq!(s_mode.series_s_output_label("").as_deref(), Some("1920\u{00d7}1080 (Series S \u{00b7} Default)"));
+            assert_eq!(s_mode.series_s_output_label("2560x1440").as_deref(), Some("2560\u{00d7}1440 (1920\u{00d7}1080 on Series S)"));
+        });
         assert_eq!(s_mode.series_s_output_label("1280x720"), None);
         assert_eq!(s_mode.series_s_output_label("1920x1080"), None);
         assert_eq!(Choices::default().series_s_output_label("2560x1440"), None);

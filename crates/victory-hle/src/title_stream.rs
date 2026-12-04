@@ -44,6 +44,8 @@
 
 use std::time::{Duration, Instant};
 
+use victory_core::message_format;
+
 /// An instruction that addresses a global RIP-relative: its offset in the
 /// image, its bytes, where its displacement lies in them, and the global's
 /// offset it names.
@@ -264,18 +266,18 @@ impl Window {
         let share = |n: u64| n as f64 * 100.0 / self.looks.max(1) as f64;
         let mean = |sum: u64| sum as f64 / self.looks.max(1) as f64;
         let rows = vec![
-            ("Title frames".to_owned(), format!("{:.1} a second", end.frame.wrapping_sub(start.frame) as f64 / seconds)),
+            ("Title frames".to_owned(), message_format!("{:.1} a second", end.frame.wrapping_sub(start.frame) as f64 / seconds)),
             (
                 "Texture level pool".to_owned(),
-                format!("{} MB in use (most {}, peak {}) of {} MB", mb(end.used), mb(self.max_used), mb(end.peak), mb(end.limit)),
+                message_format!("{} MB in use (most {}, peak {}) of {} MB", mb(end.used), mb(self.max_used), mb(end.peak), mb(end.limit)),
             ),
             (
                 "Over the limit".to_owned(),
-                format!("mark set at {:.0}% of looks, within 2% at {:.0}%", share(self.over), share(self.near_limit)),
+                message_format!("mark set at {:.0}% of looks, within 2% at {:.0}%", share(self.over), share(self.near_limit)),
             ),
             (
                 "Batch ring".to_owned(),
-                format!(
+                message_format!(
                     "{:.1} begun/s, {:.1} retired/s, at most {} in flight, {} MB in flight or reserved",
                     end.begun.wrapping_sub(start.begun) as f64 / seconds,
                     end.retired.wrapping_sub(start.retired) as f64 / seconds,
@@ -285,7 +287,7 @@ impl Window {
             ),
             (
                 "Job lists".to_owned(),
-                format!(
+                message_format!(
                     "{:.1} waiting (most {}), {:.1} issued (most {}), {:.1} to let go, at least {} free of 64",
                     mean(self.waiting.0),
                     self.waiting.1,
@@ -297,7 +299,7 @@ impl Window {
             ),
             (
                 "First list".to_owned(),
-                format!(
+                message_format!(
                     "due yet held at {:.0}% of looks ({} frames), not due yet at {:.0}%",
                     share(self.held),
                     self.held_frames,
