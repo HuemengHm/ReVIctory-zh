@@ -383,6 +383,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn all_published_graphics_settings_have_chinese_labels() {
+        victory_core::i18n::with_language(Language::SimplifiedChinese, || {
+            for knob in KNOBS {
+                assert_ne!(setting_feedback_name(knob.name), knob.name);
+            }
+        });
+    }
+
+    #[test]
     fn levels_are_described_by_name() {
         let levels: Vec<u32> = (0..KNOBS.len() as u32).collect();
         let line = describe(&levels);

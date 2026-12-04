@@ -1,4 +1,6 @@
 [text]
+"Compute scratch buffer quality" = "计算临时缓冲区质量"
+"Volumetric ray marching" = "体积光线步进质量"
 " · est." = " · 估算"
 "+  CREATE NEW PROFILE" = "+  创建新存档"
 "+$100K" = "+10 万美元"

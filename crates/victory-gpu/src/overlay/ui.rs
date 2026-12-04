@@ -1420,6 +1420,7 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
 pub(super) fn knob_label(name: &str) -> &'static str {
     match name {
         "ambientLightingQuality" => tr("Ambient lighting"),
+        "computeScratchQuality" => tr("Compute scratch buffer quality"),
         "directionalShadowQuality" => tr("Sun shadows"),
         "globalIlluminationQuality" => tr("Global illumination"),
         "hairQuality" => tr("Hair"),
@@ -1432,6 +1433,7 @@ pub(super) fn knob_label(name: &str) -> &'static str {
         "tessellation" => tr("Tessellation"),
         "textureQuality" => tr("Textures"),
         "volumetricsQuality" => tr("Volumetrics"),
+        "volumetricsRaymarchQuality" => tr("Volumetric ray marching"),
         "waterQuality" => tr("Water"),
         "decalQuality" => tr("Decals"),
         "particleLightingQuality" => tr("Particle lighting"),
