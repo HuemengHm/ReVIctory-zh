@@ -1417,7 +1417,7 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
 // Tab 2: Graphics (Quality Presets + Grouped Human-Readable Game Knobs)
 // ============================================================================
 
-fn knob_label(name: &str) -> &'static str {
+pub(super) fn knob_label(name: &str) -> &'static str {
     match name {
         "ambientLightingQuality" => tr("Ambient lighting"),
         "directionalShadowQuality" => tr("Sun shadows"),
@@ -2028,14 +2028,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     let needle = state.veh_search.trim().to_ascii_lowercase();
     let filtered_vehicles: Vec<&super::feed::VehicleEntry> = vehicles
         .iter()
-        .filter(|v| {
-            let class_ok = state.veh_class.is_empty() || v.class_name == state.veh_class;
-            let text_ok = needle.is_empty()
-                || v.display_label().to_ascii_lowercase().contains(&needle)
-                || v.class_name.to_ascii_lowercase().contains(&needle)
-                || tr(&v.class_name).to_ascii_lowercase().contains(&needle);
-            class_ok && text_ok
-        })
+        .filter(|v| v.matches_filter(&state.veh_class, &needle))
         .collect();
 
     if (state.veh_selected_hash == 0 || !filtered_vehicles.iter().any(|v| v.hash == state.veh_selected_hash))
@@ -2248,26 +2241,12 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
             });
 
             let w_needle = state.wardrobe_search.trim().to_ascii_lowercase();
-            let list: Vec<&super::feed::ClothingEntry> = if !state.wardrobe_mode_items {
-                clothing_cat
-                    .outfits
-                    .iter()
-                    .filter(|e| w_needle.is_empty() || e.name.as_str().to_ascii_lowercase().contains(&w_needle))
-                    .collect()
+            let (entries, category_key) = if state.wardrobe_mode_items {
+                (&clothing_cat.items, state.wardrobe_category.as_str())
             } else {
-                clothing_cat
-                    .items
-                    .iter()
-                    .filter(|e| {
-                        let cat_ok = state.wardrobe_category.is_empty() || e.category.in_language(Language::English) == state.wardrobe_category;
-                        let text_ok = w_needle.is_empty()
-                            || e.name.as_str().to_ascii_lowercase().contains(&w_needle)
-                            || e.category.in_language(Language::English).to_ascii_lowercase().contains(&w_needle)
-                            || e.category.as_str().to_ascii_lowercase().contains(&w_needle);
-                        cat_ok && text_ok
-                    })
-                    .collect()
+                (&clothing_cat.outfits, "")
             };
+            let list: Vec<_> = entries.iter().filter(|e| e.matches_filter(category_key, &w_needle)).collect();
 
             let selected_hash = if !state.wardrobe_mode_items {
                 &mut state.wardrobe_selected_outfit

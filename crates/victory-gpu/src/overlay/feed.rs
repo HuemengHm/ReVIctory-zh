@@ -219,6 +219,20 @@ impl VehicleEntry {
         self.display_label_in(language())
     }
 
+    /// A search remains valid when another UI language is selected. The caller
+    /// trims and lowercases the needle once for the entire catalog.
+    pub(super) fn matches_filter(&self, class: &str, needle: &str) -> bool {
+        if !class.is_empty() && self.class_name != class {
+            return false;
+        }
+        needle.is_empty() || Language::ALL.into_iter().any(|lang| {
+            victory_core::i18n::with_language(lang, || {
+                self.display_label().to_ascii_lowercase().contains(needle)
+                    || victory_core::i18n::tr(&self.class_name).to_ascii_lowercase().contains(needle)
+            })
+        })
+    }
+
     pub fn display_label_in(&self, lang: Language) -> String {
         let name = self.name.in_language(lang);
         if self.make.is_empty() || name.to_ascii_lowercase().starts_with(&self.make.to_ascii_lowercase()) {
@@ -254,6 +268,18 @@ pub struct ClothingEntry {
     pub category: Message,
     pub category_hash: u32,
     pub is_outfit: bool,
+}
+
+impl ClothingEntry {
+    pub(super) fn matches_filter(&self, category_key: &str, needle: &str) -> bool {
+        if !category_key.is_empty() && self.category.in_language(Language::English) != category_key {
+            return false;
+        }
+        needle.is_empty() || Language::ALL.into_iter().any(|lang| {
+            self.name.in_language(lang).to_ascii_lowercase().contains(needle)
+                || self.category.in_language(lang).to_ascii_lowercase().contains(needle)
+        })
+    }
 }
 
 /// Live wardrobe catalog for the active player character.
@@ -643,6 +669,36 @@ pub fn take_title_settings_request() -> Option<Vec<(&'static str, u32)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn catalog_filters_match_either_language_after_switching() {
+        let vehicles = [VehicleEntry {
+            hash: 7,
+            name: Message::context("vehicle", "Cheat Vehicle #7"),
+            make: "Vapid".into(),
+            class_name: "Sedans".into(),
+        }];
+        let clothes = [ClothingEntry {
+            hash: 1,
+            name: victory_core::message_format!("Outfit #{:03} ({hash:#010x})", 1, hash = 1),
+            category: Message::context("clothing", "Tops"),
+            category_hash: 2,
+            is_outfit: false,
+        }];
+        for lang in Language::ALL {
+            victory_core::i18n::with_language(lang, || {
+                for query in ["vapid", "vapid cheat vehicle", "作弊载具", "sedans", "轿车"] {
+                    assert_eq!(vehicles.iter().filter(|v| v.matches_filter("Sedans", query)).count(), 1, "{query}");
+                }
+                for query in ["outfit", "套装", "tops", "上装"] {
+                    assert_eq!(clothes.iter().filter(|e| e.matches_filter("Tops", query)).count(), 1, "{query}");
+                }
+                assert!(!vehicles[0].matches_filter("Vans", "vapid"));
+                assert!(!clothes[0].matches_filter("Footwear", "套装"));
+                assert!(!clothes[0].matches_filter("", "unknown"));
+            });
+        }
+    }
 
     #[test]
     fn a_section_is_replaced() {

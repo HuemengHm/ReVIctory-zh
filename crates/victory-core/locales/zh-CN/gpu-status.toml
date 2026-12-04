@@ -18,6 +18,8 @@
 "NOT SAVED (see the log)" = "未保存（请查看日志）"
 
 [format]
+"AMD FSR {} (PC FidelityFX)" = "AMD FSR {}（PC 版 FidelityFX）"
+"AMD FSR {} (PC FidelityFX) · {}×{} → {}×{}" = "AMD FSR {}（PC 版 FidelityFX）· {}×{} → {}×{}"
 "{} is missing ({}): copy it from {SOURCE}; applies on restart." = "缺少 {0}（{1}）。请从 {SOURCE} 复制该文件，然后重启游戏。"
 "Could not be used: {why}. Upscaling only; see the log." = "无法使用帧生成：{why}。当前仅启用超分，详情见日志。"
 "{DLL} did not load ({})" = "{DLL} 加载失败（{}）"

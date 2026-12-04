@@ -24,9 +24,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 
-use victory_core::i18n::{Message, tr};
+use victory_core::i18n::{Language, Message, tr};
 use victory_core::message_format;
 use victory_gpu::overlay::feed::TitleKnob;
+use victory_gpu::overlay::setting_feedback_name;
 use victory_loader::settings_hook;
 use victory_loader::title_quality::{KNOBS, TITLE};
 
@@ -258,11 +259,11 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
         Ok((what, true)) => {
             let set: Vec<(&'static str, u32)> = changes.to_vec();
             *EXPECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), set));
-            tracing::info!(levels = %what, by, "menu: the title's quality levels asked of its settings request; reading them back");
+            tracing::info!(levels = %what.in_language(Language::English), by, "menu: the title's quality levels asked of its settings request; reading them back");
             title_settings_outcome(Outcome::Waiting, message_format!("Taken by {by}: {what}; reading the levels back.", by = tr(by), what = what));
         }
         Ok((what, false)) => {
-            tracing::info!(levels = %what, by, "menu: the title's settings request saw no change (forced apply ran)");
+            tracing::info!(levels = %what.in_language(Language::English), by, "menu: the title's settings request saw no change (forced apply ran)");
             title_settings_outcome(Outcome::Applied, message_format!("Applied ({what}).", what = what));
         }
         Err(why) => {
@@ -293,6 +294,11 @@ fn apply_requested(base: usize, manager: *mut u8, force_now: bool) -> Result<(),
     Ok(())
 }
 
+/// Keep each setting name in the language of the enclosing receipt.
+fn join_levels(levels: &[Message]) -> Message {
+    Message::new(|| levels.iter().map(Message::as_str).collect::<Vec<_>>().join(", "))
+}
+
 /// After a request: whether the levels read back hold what it set, at
 /// least 1.5 s on (the probe's look, once a second).
 fn check_expected(now: &[u32]) {
@@ -308,17 +314,18 @@ fn check_expected(now: &[u32]) {
         let Some(i) = KNOBS.iter().position(|k| k.name == *name) else { continue };
         let live = now.get(i).copied().unwrap_or(u32::MAX);
         if live == *value {
-            held.push(format!("{name} {value}"));
+            held.push(Message::new(|| format!("{} {value}", setting_feedback_name(name))));
         } else {
-            lost.push(message_format!("{name} is {live}, not {value}", name = name, live = live, value = value));
+            lost.push(message_format!("{name} is {live}, not {value}", name = setting_feedback_name(name), live = live, value = value));
         }
     }
     if lost.is_empty() {
-        tracing::info!(levels = %held.join(", "), "title settings: the levels asked for hold");
-        title_settings_outcome(Outcome::Applied, message_format!("Applied: {}.", held.join(", ")));
+        let details = join_levels(&held);
+        tracing::info!(levels = %details.in_language(Language::English), "title settings: the levels asked for hold");
+        title_settings_outcome(Outcome::Applied, message_format!("Applied: {}.", details));
     } else {
-        let details = Message::new(|| lost.iter().map(Message::as_str).collect::<Vec<_>>().join(", "));
-        tracing::warn!(lost = %details, "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
+        let details = join_levels(&lost);
+        tracing::warn!(lost = %details.in_language(Language::English), "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
         title_settings_outcome(Outcome::Refused, message_format!("The game did not keep them: {}.", details));
     }
     *expected = None;
@@ -354,7 +361,7 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
             let at = settings_hook::COLLECTION + knob.offset;
             let was = wrapper.0.as_ptr().add(at).cast::<u32>().read();
             wrapper.0.as_mut_ptr().add(at).cast::<u32>().write(*value);
-            said.push(format!("{name} {was} -> {value}"));
+            said.push(Message::new(|| format!("{} {was} -> {value}", setting_feedback_name(name))));
         }
     }
     if said.is_empty() {
@@ -368,7 +375,7 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
         let request: Request = std::mem::transmute::<usize, Request>(base + settings_hook::TITLE.request_at);
         request(manager, wrapper.0.as_ptr()) & 1 != 0
     };
-    Ok((said.join(", ").into(), changed))
+    Ok((join_levels(&said), changed))
 }
 
 #[cfg(test)]
@@ -423,7 +430,9 @@ mod tests {
             current.add(shadow).cast::<u32>().write(0);
             current.add(tiles).cast::<u32>().write(2);
             let said = request(base, m, &[("directionalShadowQuality", 3), ("noSuchLevel", 1), ("localShadowQuality", 9)]).unwrap();
-            assert_eq!((said.0.as_str(), said.1), ("directionalShadowQuality 0 -> 3", true));
+            assert!(said.1);
+            assert_eq!(said.0.in_language(Language::English), "directionalShadowQuality 0 -> 3");
+            assert_eq!(said.0.in_language(Language::SimplifiedChinese), "太阳阴影 0 -> 3");
             // The copy had the new level and the old one where the value was
             // refused; the current settings are as they were.
             assert_eq!(m.add(0x10).cast::<u32>().read(), 3);
