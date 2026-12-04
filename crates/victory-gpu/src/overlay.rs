@@ -30,12 +30,8 @@ pub(crate) mod ui;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-/// Name used in graphics-settings feedback. Keep the original English diagnostic
-/// keys and use the menu's translated labels for other UI languages.
+/// Show the same setting name in the receipt and in the menu that issued it.
 pub fn setting_feedback_name(key: &str) -> &str {
-    if victory_core::i18n::language() == victory_core::i18n::Language::English {
-        return key;
-    }
     match ui::knob_label(key) {
         "" => key,
         label => label,

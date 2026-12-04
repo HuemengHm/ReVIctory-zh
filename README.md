@@ -187,11 +187,14 @@ about 30 GB of memory, so make sure no earlier copy of `victory.exe` is still ru
 Hovering any setting explains it in the right-hand inspector; `Q`/`E` switch tabs,
 `Enter` plays (once cache is warm), `Esc` returns Home or closes.
 
-Choose **English** or **简体中文** from **Language** in the launcher's top bar.
+Choose your interface language from the launcher's top bar. The bundled packs
+are **English** and **简体中文**.
 While playing, open **F1 → Overlay → Interface language** to switch the menus and
 HUD immediately. The launcher picks up that choice when the game closes.
-Both read `%LOCALAPPDATA%\revictory\ui-language.txt`. On first use, Chinese
-Windows display languages select Simplified Chinese. Other display languages select English.
+Both read `%LOCALAPPDATA%\revictory\ui-language.txt`. On first use, the launcher and the game
+match the Windows display language against the bundled packs and fall back to
+English. See [Interface translations](crates/victory-core/locales/README.md)
+to add another language.
 
 中文：在启动器顶栏的「语言」中选择「简体中文」。游戏中也可以按 **F1** 切换，
 下次启动会沿用你的选择。

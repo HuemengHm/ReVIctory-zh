@@ -155,7 +155,7 @@ pub(crate) fn mark() -> Option<String> {
             let last_ms = AUTO_LAST_MS.load(Relaxed);
             if last_ms != 0 && crate::host::now_ms() < last_ms + 4000 {
                 return Some(ui_format!(
-                    "FLASH CAUGHT f{} ({} parts, #{caught})",
+                    "gpu_status.recording.flash_captured",
                     AUTO_LAST_FRAME.load(Relaxed),
                     AUTO_LAST_PARTS.load(Relaxed),
                     caught = caught
@@ -163,17 +163,17 @@ pub(crate) fn mark() -> Option<String> {
             }
             let saving = AUTO_SAVING.load(Relaxed);
             if saving > 0 {
-                Some(ui_format!("AUTO-REC  saving #{caught}  (F11 stops)", caught = caught))
+                Some(ui_format!("gpu_status.recording.auto_saving", caught = caught))
             } else {
-                Some(ui_format!("AUTO-REC  caught {caught}  (F11 stops)", caught = caught))
+                Some(ui_format!("gpu_status.recording.auto_captured", caught = caught))
             }
         }
-        RECORDING => Some(ui_format!("REC  (F11 stops)  {} s", SPAN.load(Relaxed) / 1000)),
-        SAVING => Some(ui_format!("SAVING  {} %", SAVED.load(Relaxed) * 100 / KEPT.load(Relaxed).max(1))),
+        RECORDING => Some(ui_format!("gpu_status.recording.elapsed", SPAN.load(Relaxed) / 1000)),
+        SAVING => Some(ui_format!("gpu_status.saving_percent", SAVED.load(Relaxed) * 100 / KEPT.load(Relaxed).max(1))),
         _ => {
             let done = DONE.load(Relaxed);
             let shown = done != 0 && crate::host::now_ms() < done + 4000;
-            shown.then(|| tr(if WHOLE.load(Relaxed) { "SAVED" } else { "NOT SAVED (see the log)" }).to_owned())
+            shown.then(|| tr(if WHOLE.load(Relaxed) { "gpu_status.saved" } else { "gpu_status.not_saved_see_the_log" }).to_owned())
         }
     }
 }

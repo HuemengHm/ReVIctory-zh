@@ -24,7 +24,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 
-use victory_core::i18n::{Language, Message, tr};
+use victory_core::i18n::{Language, Message};
 use victory_core::message_format;
 use victory_gpu::overlay::feed::TitleKnob;
 use victory_gpu::overlay::setting_feedback_name;
@@ -127,8 +127,8 @@ fn run(base: usize) {
 fn editable() -> Result<(), Message> {
     match settings_hook::hooked() {
         Some(Ok(())) => Ok(()),
-        Some(Err(why)) => Err(message_format!("Read-only: {why}.", why = tr(why))),
-        None => Err("Read-only: VICTORY_TITLE_SETTINGS_EDIT=0 at launch. Start the game without it to change these here (the game applies them itself).".into()),
+        Some(Err(why)) => Err(message_format!("runtime.read_only_why", why = victory_core::i18n::tr_in("settings_error", why))),
+        None => Err("runtime.read_only_victory_title_settings_edit_0_at_launch".into()),
     }
 }
 
@@ -250,25 +250,25 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
         }
         Ok::<_, Message>((what, changed))
     })
-    .unwrap_or_else(|_| Err("a panic in our code".into()));
-    let by = match path {
-        Path::Update => "the game's settings update",
-        Path::Fallback => "our forced apply",
+    .unwrap_or_else(|_| Err("runtime.a_panic_in_our_code".into()));
+    let by: Message = match path {
+        Path::Update => "runtime.graphics.settings_update".into(),
+        Path::Fallback => "runtime.our_forced_apply".into(),
     };
     match done {
         Ok((what, true)) => {
             let set: Vec<(&'static str, u32)> = changes.to_vec();
             *EXPECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), set));
-            tracing::info!(levels = %what.in_language(Language::English), by, "menu: the title's quality levels asked of its settings request; reading them back");
-            title_settings_outcome(Outcome::Waiting, message_format!("Taken by {by}: {what}; reading the levels back.", by = tr(by), what = what));
+            tracing::info!(levels = %what.in_language(Language::English), by = %by.in_language(Language::English), "menu: the title's quality levels asked of its settings request; reading them back");
+            title_settings_outcome(Outcome::Waiting, message_format!("runtime.graphics.verifying", by = by, what = what));
         }
         Ok((what, false)) => {
-            tracing::info!(levels = %what.in_language(Language::English), by, "menu: the title's settings request saw no change (forced apply ran)");
-            title_settings_outcome(Outcome::Applied, message_format!("Applied ({what}).", what = what));
+            tracing::info!(levels = %what.in_language(Language::English), by = %by.in_language(Language::English), "menu: the title's settings request saw no change (forced apply ran)");
+            title_settings_outcome(Outcome::Applied, message_format!("runtime.applied_what", what = what));
         }
         Err(why) => {
-            tracing::warn!(why = %why, by, "title settings: the menu's levels not asked of the title");
-            title_settings_outcome(Outcome::Refused, message_format!("Not applied: {why}.", why = why));
+            tracing::warn!(why = %why.in_language(Language::English), by = %by.in_language(Language::English), "title settings: the menu's levels not asked of the title");
+            title_settings_outcome(Outcome::Refused, message_format!("runtime.not_applied_why", why = why));
         }
     }
 }
@@ -316,17 +316,17 @@ fn check_expected(now: &[u32]) {
         if live == *value {
             held.push(Message::new(|| format!("{} {value}", setting_feedback_name(name))));
         } else {
-            lost.push(message_format!("{name} is {live}, not {value}", name = setting_feedback_name(name), live = live, value = value));
+            lost.push(message_format!("runtime.name_is_live_not_value", name = setting_feedback_name(name), live = live, value = value));
         }
     }
     if lost.is_empty() {
         let details = join_levels(&held);
         tracing::info!(levels = %details.in_language(Language::English), "title settings: the levels asked for hold");
-        title_settings_outcome(Outcome::Applied, message_format!("Applied: {}.", details));
+        title_settings_outcome(Outcome::Applied, message_format!("runtime.applied", details));
     } else {
         let details = join_levels(&lost);
         tracing::warn!(lost = %details.in_language(Language::English), "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
-        title_settings_outcome(Outcome::Refused, message_format!("The game did not keep them: {}.", details));
+        title_settings_outcome(Outcome::Refused, message_format!("runtime.graphics.reverted", details));
     }
     *expected = None;
 }
@@ -340,11 +340,11 @@ struct Wrapper([u8; settings_hook::WRAPPER_LEN.next_multiple_of(16)]);
 fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Result<(Message, bool), Message> {
     // The manager is the one the request belongs to: its vtable's slot holds
     // the request's thunk (compared at load with the request itself).
-    let vtable = peek(manager as usize, 8).ok_or("the manager cannot be read")? as usize;
+    let vtable = peek(manager as usize, 8).ok_or("runtime.the_manager_cannot_be_read")? as usize;
     if vtable != base + settings_hook::VTABLE_AT
         || peek(vtable + settings_hook::REQUEST_SLOT, 8) != Some((base + settings_hook::TITLE.thunk_at) as u64)
     {
-        return Err("the settings manager is not the one expected".into());
+        return Err("runtime.the_settings_manager_is_not_the_one_expected".into());
     }
     let mut wrapper = Box::new(Wrapper([0; settings_hook::WRAPPER_LEN.next_multiple_of(16)]));
     let mut said = Vec::new();
@@ -365,7 +365,7 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
         }
     }
     if said.is_empty() {
-        return Ok(("nothing to apply".into(), false));
+        return Ok(("runtime.nothing_to_apply".into(), false));
     }
     type Request = unsafe extern "system" fn(*mut u8, *const u8) -> u8;
     // SAFETY: the title's request function (its bytes compared at load), as
@@ -383,12 +383,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_published_graphics_settings_have_chinese_labels() {
-        victory_core::i18n::with_language(Language::SimplifiedChinese, || {
-            for knob in KNOBS {
-                assert_ne!(setting_feedback_name(knob.name), knob.name);
-            }
-        });
+    fn receipts_use_menu_labels_in_every_language() {
+        for locale in Language::ALL {
+            victory_core::i18n::with_language(locale, || {
+                for knob in KNOBS {
+                    assert_ne!(setting_feedback_name(knob.name), knob.name);
+                }
+            });
+        }
     }
 
     #[test]
@@ -440,7 +442,7 @@ mod tests {
             current.add(tiles).cast::<u32>().write(2);
             let said = request(base, m, &[("directionalShadowQuality", 3), ("noSuchLevel", 1), ("localShadowQuality", 9)]).unwrap();
             assert!(said.1);
-            assert_eq!(said.0.in_language(Language::English), "directionalShadowQuality 0 -> 3");
+            assert_eq!(said.0.in_language(Language::English), "Sun shadows 0 -> 3");
             assert_eq!(said.0.in_language(Language::SimplifiedChinese), "太阳阴影 0 -> 3");
             // The copy had the new level and the old one where the value was
             // refused; the current settings are as they were.

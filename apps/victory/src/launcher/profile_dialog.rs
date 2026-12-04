@@ -61,7 +61,7 @@ fn try_submit(hwnd: HWND) {
             Err(e) => Err(e),
             Ok(clean) => {
                 if state.existing.iter().any(|p| p.eq_ignore_ascii_case(&clean)) {
-                    Err(ui_format!("A profile named \"{clean}\" already exists.", clean = clean))
+                    Err(ui_format!("launcher.a_profile_named_clean_already_exists", clean = clean))
                 } else {
                     Ok((clean, state.show_copy))
                 }
@@ -84,7 +84,7 @@ fn try_submit(hwnd: HWND) {
             unsafe { DestroyWindow(hwnd) };
         }
         Err(msg) => {
-            message_box(hwnd, &msg, tr("Save Profile"), MB_OK | MB_ICONWARNING);
+            message_box(hwnd, &msg, tr("launcher.profile.dialog.title"), MB_OK | MB_ICONWARNING);
             // SAFETY: ID_EDIT identifies the name field in our modal dialog.
             unsafe {
                 SetFocus(GetDlgItem(hwnd, ID_EDIT));
@@ -248,7 +248,7 @@ pub(super) fn prompt(
         );
         SendMessageW(edit, WM_SETFONT, font as usize, 1);
         SendMessageW(edit, EM_SETLIMITTEXT, victory_hle::profiles::MAX_NAME_LEN, 0);
-        SendMessageW(edit, EM_SETCUEBANNER, 1, wide(tr("e.g. Testing, Story, Modded")).as_ptr() as isize);
+        SendMessageW(edit, EM_SETCUEBANNER, 1, wide(tr("common.e_g_testing_story_modded")).as_ptr() as isize);
 
         let btn_y = if let Some(label) = copy_label {
             let chk = CreateWindowExW(
@@ -293,7 +293,7 @@ pub(super) fn prompt(
         let cancel_btn = CreateWindowExW(
             0,
             wide("BUTTON").as_ptr(),
-            wide(tr("Cancel")).as_ptr(),
+            wide(tr("launcher.cancel")).as_ptr(),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON as u32,
             w - 120,
             btn_y,

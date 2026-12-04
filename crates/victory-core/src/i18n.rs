@@ -1,67 +1,151 @@
 //! Language shared by the native launcher and the in-game overlay.
-//! English UI text is also the message ID and the fallback for new labels.
+//! The English catalog supplies fallback text for every stable message ID.
 
 use std::cell::Cell;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 include!(concat!(env!("OUT_DIR"), "/ui_catalog.rs"));
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[repr(u8)]
-pub enum Language {
-    English,
-    SimplifiedChinese,
+pub struct Language(usize);
+
+struct Locale {
+    tag: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+    windows_font: &'static str,
+    overlay_fonts: &'static [&'static str],
+    parent: Option<usize>,
 }
 
 impl Language {
-    pub const ALL: [Self; 2] = [Self::English, Self::SimplifiedChinese];
-
-    /// Autonyms keep the language selector usable in either language.
     pub const fn name(self) -> &'static str {
-        match self {
-            Self::English => "English",
-            Self::SimplifiedChinese => "简体中文",
-        }
+        LOCALES[self.0].name
     }
 
     pub const fn tag(self) -> &'static str {
-        match self {
-            Self::English => "en",
-            Self::SimplifiedChinese => "zh-CN",
+        LOCALES[self.0].tag
+    }
+
+    pub const fn windows_font(self) -> &'static str {
+        LOCALES[self.0].windows_font
+    }
+
+    pub const fn overlay_fonts(self) -> &'static [&'static str] {
+        LOCALES[self.0].overlay_fonts
+    }
+
+    /// Match BCP 47 tags and POSIX locale names, from most to least specific.
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        let normalized = tag.trim().split(['.', '@']).next()?.replace('_', "-");
+        let mut prefix = normalized.as_str();
+        loop {
+            if let Some(lang) = Self::ALL.into_iter().find(|l| {
+                l.tag().eq_ignore_ascii_case(prefix)
+                    || LOCALES[l.0]
+                        .aliases
+                        .iter()
+                        .any(|a| a.eq_ignore_ascii_case(prefix))
+            }) {
+                return Some(lang);
+            }
+            prefix = prefix.rsplit_once('-')?.0;
         }
     }
+
+    /// Called by the generated plural_format! macro using the language that
+    /// supplied the message, even when a translation fell back to English.
+    #[doc(hidden)]
+    pub fn plural_category(
+        self,
+        count: impl TryInto<intl_pluralrules::operands::PluralOperands>,
+    ) -> &'static str {
+        use intl_pluralrules::{PluralCategory, PluralRuleType, PluralRules};
+        static RULES: [OnceLock<Option<PluralRules>>; Language::ALL.len()] =
+            [const { OnceLock::new() }; Language::ALL.len()];
+        let rules = RULES[self.0].get_or_init(|| {
+            std::iter::successors(Some(self.tag()), |tag| {
+                tag.rsplit_once('-').map(|(parent, _)| parent)
+            })
+            .find_map(|tag| {
+                let id = tag.parse::<unic_langid::LanguageIdentifier>().ok()?;
+                PluralRules::create(id, PluralRuleType::CARDINAL).ok()
+            })
+        });
+        match rules.as_ref().and_then(|r| r.select(count).ok()) {
+            Some(PluralCategory::ZERO) => "zero",
+            Some(PluralCategory::ONE) => "one",
+            Some(PluralCategory::TWO) => "two",
+            Some(PluralCategory::FEW) => "few",
+            Some(PluralCategory::MANY) => "many",
+            _ => "other",
+        }
+    }
+
+    fn fallback(self) -> Option<Self> {
+        if self == Self::English {
+            return None;
+        }
+        Some(LOCALES[self.0].parent.map(Self).unwrap_or(Self::English))
+    }
+}
+
+fn label(lang: Language, id: &str) -> &str {
+    std::iter::successors(Some(lang), |l| l.fallback())
+        .find_map(|l| lookup_text(l, id))
+        .unwrap_or(id)
+}
+
+fn contextual_label<'a>(lang: Language, context: &str, source: &'a str) -> &'a str {
+    std::iter::successors(Some(lang), |l| l.fallback())
+        .find_map(|l| lookup_context(l, context, source))
+        .unwrap_or(source)
 }
 
 #[cfg(windows)]
 fn system_language() -> Language {
-    // SAFETY: GetUserDefaultUILanguage takes no arguments and returns a LANGID.
-    let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
-    // The low ten bits of a LANGID identify the primary language (Chinese = 4).
-    if id & 0x03ff == 4 {
-        Language::SimplifiedChinese
-    } else {
-        Language::English
+    use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    let mut count = 0;
+    let mut size = 0;
+    // SAFETY: With a null buffer and zero size Windows reports the required
+    // number of UTF-16 code units, including all null terminators.
+    if unsafe {
+        GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    } == 0
+        || size == 0
+    {
+        return Language::English;
     }
+    let mut names = vec![0u16; size as usize];
+    // SAFETY: The buffer contains exactly the requested number of writable units.
+    if unsafe {
+        GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, names.as_mut_ptr(), &mut size)
+    } == 0
+    {
+        return Language::English;
+    }
+    names
+        .split(|c| *c == 0)
+        .take_while(|tag| !tag.is_empty())
+        .find_map(|tag| Language::from_tag(&String::from_utf16_lossy(tag)))
+        .unwrap_or(Language::English)
 }
 
 #[cfg(not(windows))]
 fn system_language() -> Language {
-    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
-        .unwrap_or_default();
-    if locale
-        .split(['_', '-', '.', '@'])
-        .next()
-        .is_some_and(|s| s.eq_ignore_ascii_case("zh"))
-    {
-        Language::SimplifiedChinese
-    } else {
-        Language::English
-    }
+        .and_then(|tag| Language::from_tag(&tag))
+        .unwrap_or(Language::English)
 }
 
 fn preference_file() -> Option<PathBuf> {
@@ -77,11 +161,7 @@ fn preference_file() -> Option<PathBuf> {
 
 fn load(path: Option<&Path>, default: impl FnOnce() -> Language) -> Language {
     path.and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|tag| {
-            Language::ALL
-                .into_iter()
-                .find(|l| l.tag().eq_ignore_ascii_case(tag.trim()))
-        })
+        .and_then(|tag| Language::from_tag(&tag))
         .unwrap_or_else(default)
 }
 
@@ -96,9 +176,9 @@ fn save(path: &Path, choice: Language) -> io::Result<()> {
     Ok(())
 }
 
-fn active() -> &'static AtomicU8 {
-    static ACTIVE: OnceLock<AtomicU8> = OnceLock::new();
-    ACTIVE.get_or_init(|| AtomicU8::new(load(preference_file().as_deref(), system_language) as u8))
+fn active() -> &'static AtomicUsize {
+    static ACTIVE: OnceLock<AtomicUsize> = OnceLock::new();
+    ACTIVE.get_or_init(|| AtomicUsize::new(load(preference_file().as_deref(), system_language).0))
 }
 
 thread_local! {
@@ -109,16 +189,16 @@ thread_local! {
 pub fn language() -> Language {
     OVERRIDE
         .get()
-        .unwrap_or_else(|| Language::ALL[active().load(Relaxed) as usize])
+        .unwrap_or_else(|| Language(active().load(Relaxed)))
 }
 
-pub fn tr(source: &str) -> &str {
-    label(language().tag(), source)
+pub fn tr(id: &str) -> &str {
+    label(language(), id)
 }
 
 /// Translate a source label with a specific meaning, e.g. "Clear" in a weather list.
 pub fn tr_in<'a>(context: &str, source: &'a str) -> &'a str {
-    contextual_label(language().tag(), context, source)
+    contextual_label(language(), context, source)
 }
 
 /// A UI message kept between frames. Labels and formatted messages follow the
@@ -150,10 +230,10 @@ impl Message {
 
     pub fn in_language(&self, lang: Language) -> &str {
         match self {
-            Self::Label(source) => label(lang.tag(), source),
-            Self::Contextual(context, source) => contextual_label(lang.tag(), context, source),
+            Self::Label(source) => label(lang, source),
+            Self::Contextual(context, source) => contextual_label(lang, context, source),
             Self::Verbatim(value) => value,
-            Self::Formatted(values) => &values[lang as usize],
+            Self::Formatted(values) => &values[lang.0],
         }
     }
 }
@@ -192,7 +272,7 @@ macro_rules! message_format {
 
 /// Apply the choice immediately. An error means it could not be kept for future runs.
 pub fn set_language(choice: Language) -> io::Result<()> {
-    active().store(choice as u8, Relaxed);
+    active().store(choice.0, Relaxed);
     let path =
         preference_file().ok_or_else(|| io::Error::other("missing preferences directory"))?;
     save(&path, choice)
@@ -201,7 +281,7 @@ pub fn set_language(choice: Language) -> io::Result<()> {
 /// Refresh when returning to the launcher after a child process has changed the language.
 pub fn reload_language() -> Language {
     let current = load(preference_file().as_deref(), system_language);
-    active().store(current as u8, Relaxed);
+    active().store(current.0, Relaxed);
     current
 }
 
@@ -220,6 +300,22 @@ pub fn with_language<R>(choice: Language, f: impl FnOnce() -> R) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn catalog_languages_and_aliases_resolve_from_os_locale_names() {
+        for lang in Language::ALL {
+            assert_eq!(Language::from_tag(lang.tag()), Some(lang));
+            for alias in LOCALES[lang.0].aliases {
+                assert_eq!(Language::from_tag(alias), Some(lang));
+            }
+        }
+        assert_eq!(Language::from_tag("EN.UTF-8"), Some(Language::English));
+        assert_eq!(
+            Language::from_tag("zh_cn.UTF-8"),
+            Some(Language::SimplifiedChinese)
+        );
+        assert_eq!(Language::from_tag(""), None);
+    }
 
     #[test]
     fn shares_preferences_and_recovers_from_unknown_tags() {
@@ -243,14 +339,15 @@ mod tests {
         with_language(Language::English, || {
             with_language(Language::SimplifiedChinese, || {
                 assert_eq!(language(), Language::SimplifiedChinese);
-                assert_eq!(tr("Language"), "语言");
-                assert_eq!(tr("Clear"), "清除");
+                assert_eq!(tr("launcher.language"), "语言");
+                assert_eq!(tr("overlay.clear"), "清除");
+                assert_eq!(tr("Clear"), "Clear");
                 assert_eq!(tr_in("weather", "Clear"), "晴朗");
                 assert_eq!(tr_in("vehicle", "Clear"), "Clear");
                 assert_eq!(tr("new upstream label"), "new upstream label");
             });
             assert_eq!(language(), Language::English);
-            assert_eq!(tr("Language"), "Language");
+            assert_eq!(tr("launcher.language"), "Language");
             assert_eq!(tr_in("weather", "Clear"), "Clear");
         });
     }
@@ -258,7 +355,7 @@ mod tests {
     #[test]
     fn stored_messages_follow_the_reader_and_keep_user_values_verbatim() {
         let status = with_language(Language::English, || {
-            Message::new(|| format!("{} (2)", tr("Language")))
+            Message::new(|| format!("{} (2)", tr("launcher.language")))
         });
         let name = Message::from("Clear".to_owned());
         for (lang, expected) in [

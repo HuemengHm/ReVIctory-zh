@@ -20,7 +20,7 @@ use std::ptr::null;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use victory_core::i18n::{Language, language, tr};
+use victory_core::i18n::{language, tr};
 use victory_core::ui_format;
 use anyhow::{Context, Result};
 use choices::Choices;
@@ -111,15 +111,15 @@ enum BuildProgress {
 impl Progress {
     fn detail_text(&self) -> String {
         match self.detail {
-            BuildProgress::Starting => tr("Starting...").to_owned(),
-            BuildProgress::Shaders { .. } if self.total == 0 => tr("Scanning game files...").to_owned(),
-            BuildProgress::Pipelines { .. } if self.total == 0 => tr("All pipelines already up to date").to_owned(),
+            BuildProgress::Starting => tr("launcher.starting").to_owned(),
+            BuildProgress::Shaders { .. } if self.total == 0 => tr("launcher.scanning_game_files").to_owned(),
+            BuildProgress::Pipelines { .. } if self.total == 0 => tr("launcher.all_pipelines_already_up_to_date").to_owned(),
             BuildProgress::Shaders { cached, elapsed } => ui_format!(
-                "{} shaders cached  ·  {} / {} files  ·  {}",
+                "launcher.progress.shaders",
                 fmt_num(cached), fmt_num(self.done), fmt_num(self.total), fmt_elapsed(elapsed)
             ),
             BuildProgress::Pipelines { cached, compiled, elapsed } => ui_format!(
-                "{} / {}  ·  {} cached, {} compiled  ·  {}",
+                "launcher.progress.pipelines",
                 fmt_num(self.done), fmt_num(self.total), fmt_num(cached), fmt_num(compiled), fmt_elapsed(elapsed)
             ),
         }
@@ -141,9 +141,9 @@ fn fmt_num(n: usize) -> String {
 
 fn fmt_elapsed(secs: u64) -> String {
     if secs >= 60 {
-        ui_format!("{}m {:02}s", secs / 60, secs % 60)
+        ui_format!("launcher.elapsed.minutes_seconds", secs / 60, secs % 60)
     } else {
-        ui_format!("{secs}s", secs = secs)
+        ui_format!("launcher.elapsed.seconds", secs = secs)
     }
 }
 
@@ -242,10 +242,10 @@ enum Job {
 impl Job {
     fn name(self) -> &'static str {
         match self {
-            Job::Shaders => tr("Translating shaders"),
-            Job::Warm => tr("Warming the pipelines you have used"),
-            Job::WarmAll => tr("Warming every known pipeline"),
-            Job::Play => tr("The game"),
+            Job::Shaders => tr("launcher.translating_shaders"),
+            Job::Warm => tr("launcher.warming_the_pipelines_you_have_used"),
+            Job::WarmAll => tr("launcher.warming_every_known_pipeline"),
+            Job::Play => tr("launcher.the_game"),
         }
     }
 
@@ -260,10 +260,9 @@ impl Job {
 }
 
 fn message_box(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
-    let lang_id = match language() {
-        Language::English => 0x0409,           // en-US
-        Language::SimplifiedChinese => 0x0804, // zh-CN
-    };
+    let locale = wide(language().tag());
+    // SAFETY: locale is NUL-terminated. A zero result selects the system dialog language.
+    let lang_id = unsafe { windows_sys::Win32::Globalization::LocaleNameToLCID(locale.as_ptr(), 0) } as u16;
     // SAFETY: both UTF-16 buffers are terminated and live until the modal dialog closes.
     unsafe {
         windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxExW(
@@ -273,10 +272,7 @@ fn message_box(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
 }
 
 fn font_face() -> &'static str {
-    match language() {
-        Language::English => "Segoe UI",
-        Language::SimplifiedChinese => "Microsoft YaHei UI",
-    }
+    language().windows_font()
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -285,7 +281,7 @@ fn wide(text: &str) -> Vec<u16> {
 
 /// The folder settings and logs are kept in.
 fn home() -> Result<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA").context(tr("no LOCALAPPDATA"))?;
+    let local = std::env::var_os("LOCALAPPDATA").context(tr("launcher.no_localappdata"))?;
     Ok(PathBuf::from(local).join("revictory"))
 }
 
@@ -316,14 +312,14 @@ fn decompress_bundled(file: &BundledFile) -> Result<Vec<u8>> {
                 &mut out[out_pos..],
                 zlib_rs::InflateFlush::NoFlush,
             )
-            .map_err(|rc| anyhow::anyhow!(ui_format!("zlib error {rc:?} decompressing {}", file.name, rc = rc)))?;
+            .map_err(|rc| anyhow::anyhow!(ui_format!("launcher.zlib_error_rc_decompressing", file.name, rc = rc)))?;
         let next_in = state.total_in() as usize;
         let next_out = state.total_out() as usize;
         match status {
             zlib_rs::Status::StreamEnd => {
                 anyhow::ensure!(
                     next_out == file.raw_len,
-                    ui_format!("size mismatch decompressing {}: got {next_out}, expected {}", file.name, file.raw_len, next_out = next_out)
+                    ui_format!("launcher.bundle.size_mismatch", file.name, file.raw_len, next_out = next_out)
                 );
                 break;
             }
@@ -332,13 +328,13 @@ fn decompress_bundled(file: &BundledFile) -> Result<Vec<u8>> {
                 out_pos = next_out;
             }
             other => {
-                anyhow::bail!(ui_format!("unexpected zlib status {other:?} decompressing {}", file.name, other = other));
+                anyhow::bail!(ui_format!("launcher.unexpected_zlib_status_other_decompressing", file.name, other = other));
             }
         }
     }
     anyhow::ensure!(
         *blake3::hash(&out).as_bytes() == file.hash,
-        ui_format!("checksum mismatch after decompressing {}", file.name)
+        ui_format!("launcher.checksum_mismatch_after_decompressing", file.name)
     );
     Ok(out)
 }
@@ -355,8 +351,8 @@ fn extract_bundled(own: &Path, files: &[BundledFile]) -> Result<()> {
         }
         let bytes = decompress_bundled(file)?;
         let fresh = own.join(format!("{}.new", file.name));
-        std::fs::write(&fresh, &bytes).with_context(|| ui_format!("writing {}", fresh.display()))?;
-        std::fs::rename(&fresh, &path).with_context(|| ui_format!("writing {}", path.display()))?;
+        std::fs::write(&fresh, &bytes).with_context(|| ui_format!("launcher.writing", fresh.display()))?;
+        std::fs::rename(&fresh, &path).with_context(|| ui_format!("launcher.writing", path.display()))?;
     }
     Ok(())
 }
@@ -681,7 +677,7 @@ fn run_with_progress(
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW);
 
-    let mut child = cmd.spawn().with_context(|| ui_format!("{} could not be started", job.name()))?;
+    let mut child = cmd.spawn().with_context(|| ui_format!("launcher.could_not_be_started", job.name()))?;
     let _job_guard = JobGuard::attach(child.as_raw_handle() as HANDLE);
     if CANCELLED.load(Ordering::Acquire) {
         cancel();
@@ -782,7 +778,7 @@ fn start(window: HWND, jobs: Vec<Job>, c: Choices) {
 
 fn one(job: Job, step: usize, steps: usize, c: &Choices, window: HWND) -> Result<u32> {
     let game = Path::new(&c.exe);
-    let dir = game.parent().filter(|p| p.is_dir()).context(tr("The game's executable was not found."))?;
+    let dir = game.parent().filter(|p| p.is_dir()).context(tr("launcher.the_game_s_executable_was_not_found"))?;
     let home = home()?;
     std::fs::create_dir_all(home.join("logs"))?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
@@ -793,7 +789,7 @@ fn one(job: Job, step: usize, steps: usize, c: &Choices, window: HWND) -> Result
         let mut cmd = play_command(c, game, &env, &here)?;
         let out = std::fs::File::create(&log_path)?;
         cmd.stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).creation_flags(CREATE_NO_WINDOW);
-        let mut child = cmd.spawn().with_context(|| ui_format!("{} could not be started", job.name()))?;
+        let mut child = cmd.spawn().with_context(|| ui_format!("launcher.could_not_be_started", job.name()))?;
         window::hide(window);
         Ok(child.wait()?.code().unwrap_or(-1) as u32)
     } else {

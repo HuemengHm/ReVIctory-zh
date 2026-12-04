@@ -444,14 +444,14 @@ fn load(path: &Path) -> Result<Api, Message> {
     };
     if module.is_null() {
         let error = std::io::Error::last_os_error();
-        return Err(message_format!("{DLL} did not load ({})", error, DLL = DLL));
+        return Err(message_format!("gpu_status.dll_did_not_load", error, DLL = DLL));
     }
     let library = Library(module);
     let find = |name: &CStr| {
         // SAFETY: a loaded module and a NUL-terminated name.
         unsafe { GetProcAddress(module, name.as_ptr().cast()) }
             .map(|f| f as *const c_void)
-            .ok_or_else(|| message_format!("{DLL} has no {}", name.to_string_lossy(), DLL = DLL))
+            .ok_or_else(|| message_format!("gpu_status.dll_has_no", name.to_string_lossy(), DLL = DLL))
     };
     // SAFETY: the API's exports, with its signatures.
     let (create, destroy, configure, query, dispatch) = unsafe {
@@ -464,7 +464,7 @@ fn load(path: &Path) -> Result<Api, Message> {
         )
     };
     let device = crate::host::host()
-        .ok_or("there is no host GPU")?
+        .ok_or("gpu_status.there_is_no_host_gpu")?
         .device
         .clone();
     let offered = versions(query, &device);
@@ -1099,7 +1099,7 @@ impl Swap {
                     code,
                     "FidelityFX did not make its frame generation swap chain: an ordinary one, upscaling only"
                 );
-                set_status(Status::Failed(message_format!("the swap chain was refused (code {code})", code = code)));
+                set_status(Status::Failed(message_format!("gpu_status.the_swap_chain_was_refused_code_code", code = code)));
                 return None;
             }
         };
@@ -1842,14 +1842,14 @@ pub(crate) fn status_line() -> (String, bool) {
         return dlss_line;
     }
     match status() {
-        Status::Off => (tr("Not started with it: applies on restart.").to_owned(), false),
+        Status::Off => (tr("gpu_status.not_started_with_it_applies_on_restart").to_owned(), false),
         Status::NoUpscaler => (
-            tr("Needs the PC FSR upscaler (-Fsr3 / -Fsr4K): applies on restart with it.").to_owned(),
+            tr("gpu_status.needs_the_pc_fsr_upscaler_fsr3_fsr4k_applies_on").to_owned(),
             false,
         ),
         Status::Missing(path) => (
             ui_format!(
-                "{} is missing ({}): copy it from {SOURCE}; applies on restart.",
+                "gpu_status.framegen.missing_dll",
                 DLL,
                 path.display(),
                 SOURCE = SOURCE
@@ -1857,12 +1857,12 @@ pub(crate) fn status_line() -> (String, bool) {
             false,
         ),
         Status::Failed(why) => (
-            ui_format!("Could not be used: {why}. Upscaling only; see the log.", why = why),
+            ui_format!("gpu_status.framegen.failed", why = why),
             false,
         ),
-        Status::Loaded => (tr("Loaded; waiting for the swap chain.").to_owned(), false),
+        Status::Loaded => (tr("gpu_status.loaded_waiting_for_the_swap_chain").to_owned(), false),
         Status::Ready => (
-            tr("Switches at the next frame (FFX's swap chain is in place).").to_owned(),
+            tr("gpu_status.switches_at_the_next_frame_ffx_s_swap_chain_is_in_place").to_owned(),
             true,
         ),
     }

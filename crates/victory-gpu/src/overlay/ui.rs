@@ -97,16 +97,16 @@ pub(crate) const FPS_CAP_PRESETS: [(&str, f32); 9] = [
     ("90 FPS  (11.1 ms)", 11.111),
     ("120 FPS  (8.3 ms)", 8.333),
     ("144 FPS  (6.9 ms)", 6.944),
-    ("Uncapped", 0.0),
+    ("common.uncapped", 0.0),
 ];
 
 /// Returns the short display label for the currently active frame cap.
 pub(crate) fn current_fps_cap_label(capped: bool, ms: f32) -> String {
     if !capped {
-        return tr("Game Default (30 FPS)").to_owned();
+        return tr("overlay.game_default_30_fps").to_owned();
     }
     if ms <= 0.05 {
-        return tr("Uncapped").to_owned();
+        return tr("common.uncapped").to_owned();
     }
     for (label, target_ms) in FPS_CAP_PRESETS {
         if target_ms > 0.0 && (ms - target_ms).abs() < 0.2 {
@@ -119,12 +119,12 @@ pub(crate) fn current_fps_cap_label(capped: bool, ms: f32) -> String {
 /// Short badge label for the drawer footer ("60 FPS cap" / "Uncapped").
 fn short_fps_cap_badge(capped: bool, ms: f32) -> String {
     if !capped {
-        return tr("Game Default").to_owned();
+        return tr("overlay.game_default").to_owned();
     }
     if ms <= 0.05 {
-        return tr("Uncapped").to_owned();
+        return tr("common.uncapped").to_owned();
     }
-    ui_format!("{:.0} FPS cap", (1000.0 / ms).round())
+    ui_format!("overlay.framecap.fps", (1000.0 / ms).round())
 }
 
 /// The overlay's look, put on a context once.
@@ -300,8 +300,8 @@ pub(crate) struct Stats {
 pub(crate) fn shown_rate(s: &Stats) -> (f64, Option<String>) {
     match s.generation {
         Some(g) if g.share > 0.0 => {
-            let estimated = if g.measured { "" } else { tr(" · est.") };
-            (g.presented_fps, Some(ui_format!("real {:.0}{estimated}", g.real_fps, estimated = estimated)))
+            let estimated = if g.measured { "" } else { tr("overlay.est") };
+            (g.presented_fps, Some(ui_format!("overlay.fps.real", g.real_fps, estimated = estimated)))
         }
         _ => (s.fps, None),
     }
@@ -332,12 +332,12 @@ pub(crate) enum Tab {
 }
 
 const TABS: [(Tab, &str); 6] = [
-    (Tab::Display, "Display"),
-    (Tab::Graphics, "Graphics"),
-    (Tab::Lighting, "Lighting"),
-    (Tab::Overlay, "Overlay"),
-    (Tab::Cheats, "Cheats"),
-    (Tab::Dev, "Dev"),
+    (Tab::Display, "overlay.display"),
+    (Tab::Graphics, "overlay.graphics"),
+    (Tab::Lighting, "overlay.lighting"),
+    (Tab::Overlay, "overlay.overlay"),
+    (Tab::Cheats, "overlay.cheats"),
+    (Tab::Dev, "overlay.dev"),
 ];
 
 /// Tabs shown: 4 clean player tabs by default, plus opt-in Cheats and Dev tabs.
@@ -429,13 +429,13 @@ impl Default for MenuState {
 
 /// The FSR profiles the menu offers for the next start: saved value, label.
 const FSR_PROFILES: [(&str, &str); 5] = [
-    ("off", "Off (Native)"),
-    ("quality", "Quality · 1440p"),
-    ("balanced", "Balanced · 1270p"),
-    ("performance", "Performance · 1080p"),
-    ("ultra-performance", "Ultra Perf · 720p"),
+    ("off", "overlay.off_native"),
+    ("quality", "overlay.quality_1440p"),
+    ("balanced", "overlay.balanced_1270p"),
+    ("performance", "overlay.performance_1080p"),
+    ("ultra-performance", "overlay.ultra_perf_720p"),
 ];
-const FSR_VERSIONS: [(&str, &str); 2] = [("3", "FSR 3.1"), ("4", "FSR 4 (auto)")];
+const FSR_VERSIONS: [(&str, &str); 2] = [("3", "FSR 3.1"), ("4", "overlay.fsr_4_auto")];
 
 /// What the saved settings say for the next start (`fsr_profile`,
 /// `fsr_version`), with the defaults (off, 3) for anything else.
@@ -452,15 +452,15 @@ pub(crate) fn gib(bytes: u64) -> f64 {
 }
 
 fn gib_or(bytes: Option<u64>) -> String {
-    bytes.map_or_else(|| tr("N/A").to_owned(), |b| format!("{:.1}", gib(b)))
+    bytes.map_or_else(|| tr("overlay.n_a").to_owned(), |b| format!("{:.1}", gib(b)))
 }
 
 /// The video memory lines: the process's use against the system's budget,
 /// and the card's capacity and the shared memory used.
 pub(crate) fn video_memory_lines(local: Option<(u64, u64)>, dedicated: Option<u64>, shared: Option<u64>) -> [String; 2] {
     [
-        ui_format!("{} of {} GiB budget", gib_or(local.map(|s| s.0)), gib_or(local.map(|s| s.1))),
-        ui_format!("capacity {} GiB · shared {} GiB", gib_or(dedicated), gib_or(shared)),
+        ui_format!("overlay.of_gi_b_budget", gib_or(local.map(|s| s.0)), gib_or(local.map(|s| s.1))),
+        ui_format!("overlay.capacity_gi_b_shared_gi_b", gib_or(dedicated), gib_or(shared)),
     ]
 }
 
@@ -525,7 +525,7 @@ fn section_label(ui: &mut egui::Ui, title: &str) {
         ui.spacing_mut().item_spacing.x = 6.0;
         let (bar_r, _) = ui.allocate_exact_size(vec2(2.0, 11.0), Sense::hover());
         ui.painter().rect_filled(bar_r, 0.0, ROSE);
-        ui.label(RichText::new(tr(title).to_ascii_uppercase()).size(10.0).strong().color(DIM));
+        ui.label(RichText::new(title.to_ascii_uppercase()).size(10.0).strong().color(DIM));
     });
     ui.add_space(2.0);
 }
@@ -537,7 +537,7 @@ fn pill_badge(ui: &mut egui::Ui, text: &str, bg: Color32, fg: Color32) {
         .corner_radius(2.0)
         .inner_margin(Margin::symmetric(5, 1))
         .show(ui, |ui| {
-            ui.label(RichText::new(tr(text)).size(9.0).strong().monospace().color(fg));
+            ui.label(RichText::new(text).size(9.0).strong().monospace().color(fg));
         });
 }
 
@@ -551,7 +551,7 @@ fn chip_button(ui: &mut egui::Ui, text: &str, active: bool, enabled: bool) -> eg
     };
     ui.add_enabled(
         enabled,
-        egui::Button::new(RichText::new(tr(text)).size(11.0).strong().color(fg))
+        egui::Button::new(RichText::new(text).size(11.0).strong().color(fg))
             .fill(fill)
             .stroke(stroke)
             .corner_radius(2.0)
@@ -567,7 +567,7 @@ fn note(ui: &mut egui::Ui, text: &str, color: Color32) {
         .inner_margin(Margin { left: 11, right: 10, top: 6, bottom: 6 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(tr(text)).size(11.0).color(TEXT));
+            ui.label(RichText::new(text).size(11.0).color(TEXT));
         })
         .response;
     ui.painter().rect_filled(Rect::from_min_size(resp.rect.min, vec2(2.0, resp.rect.height())), 0.0, color);
@@ -595,8 +595,8 @@ fn vice_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
         }
         p.line_segment([pos2(mid_x, rect.top() + 1.0), pos2(mid_x, rect.bottom() - 1.0)], Stroke::new(1.0f32, BORDER_SUBTLE));
         let font = FontId::monospace(10.0);
-        p.text(off_rect.center(), Align2::CENTER_CENTER, tr("OFF"), font.clone(), if *on { FAINT } else { TEXT });
-        p.text(on_rect.center(), Align2::CENTER_CENTER, tr("ON"), font, if *on { INK_DARK } else { FAINT });
+        p.text(off_rect.center(), Align2::CENTER_CENTER, tr("common.toggle.off"), font.clone(), if *on { FAINT } else { TEXT });
+        p.text(on_rect.center(), Align2::CENTER_CENTER, tr("common.toggle.on"), font, if *on { INK_DARK } else { FAINT });
     }
     response
 }
@@ -703,7 +703,7 @@ fn glass_row(
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 5.0;
-                        ui.label(RichText::new(tr(label)).size(12.0).strong().color(TEXT));
+                        ui.label(RichText::new(label).size(12.0).strong().color(TEXT));
                         if modified {
                             let (dot, _) = ui.allocate_exact_size(vec2(4.0, 4.0), Sense::hover());
                             ui.painter().rect_filled(dot, 0.0, ROSE);
@@ -713,7 +713,7 @@ fn glass_row(
                         }
                     });
                     if let Some((sub, col)) = subtitle {
-                        ui.label(RichText::new(tr(sub)).size(10.5).color(col));
+                        ui.label(RichText::new(sub).size(10.5).color(col));
                     }
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -735,7 +735,7 @@ fn glass_row(
 
 fn kv(ui: &mut egui::Ui, key: &str, value: impl Into<String>, color: Color32) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(key)).size(11.0).color(DIM));
+        ui.label(RichText::new(key).size(11.0).color(DIM));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.label(RichText::new(value.into()).size(11.0).monospace().color(color));
         });
@@ -923,7 +923,7 @@ fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: boo
             meter(
                 ui,
                 if vram_pct >= vram_warn { vram_col } else { ROSE },
-                tr("VRAM"),
+                tr("overlay.vram"),
                 format!("{:.1} / {:.1} GB", gib(used), gib(budget)),
                 vram_col,
                 format!("{vram_pct:.0}%"),
@@ -934,7 +934,7 @@ fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: boo
         if show_cpu_ram {
             let cpu_col = share_color(f64::from(stats.cpu_pct), 80.0, 95.0);
             let ram_str = if stats.ram_total > 0 {
-                ui_format!("RAM {:.1}G", gib(stats.ram_used))
+                ui_format!("overlay.telemetry.ram_used", gib(stats.ram_used))
             } else {
                 String::new()
             };
@@ -947,19 +947,19 @@ fn hud_frameless(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: boo
                 meter(
                     ui,
                     AMBER,
-                    tr("DEV"),
-                    ui_format!("Sub {:.1}ms", stats.submit_ms),
+                    tr("overlay.dev.badge"),
+                    ui_format!("overlay.telemetry.submit_time", stats.submit_ms),
                     if stats.submit_ms > 30.0 { AMBER } else { TEXT },
-                    ui_format!("Late {:.1} · {:.0}ms", t.late_lists, t.latest_ms),
+                    ui_format!("overlay.telemetry.late_times", t.late_lists, t.latest_ms),
                     late_col,
                 );
             } else {
-                meter(ui, AMBER, tr("DEV"), ui_format!("Sub {:.1}ms", stats.submit_ms), TEXT, String::new(), DIM);
+                meter(ui, AMBER, tr("overlay.dev.badge"), ui_format!("overlay.telemetry.submit_time", stats.submit_ms), TEXT, String::new(), DIM);
             }
         }
 
         if stats.pipelines_making > 0 {
-            meter(ui, AMBER, "PSO", ui_format!("{} compiling", stats.pipelines_making), AMBER, String::new(), DIM);
+            meter(ui, AMBER, "PSO", ui_format!("overlay.compiling", stats.pipelines_making), AMBER, String::new(), DIM);
         }
     });
 }
@@ -1006,7 +1006,7 @@ fn hud_ticker(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, 
                 if let Some((used, budget)) = stats.vram_local {
                     let pct = used as f64 * 100.0 / budget.max(1) as f64;
                     let warn = crate::vram::warn_percent() as f64;
-                    ui.label(RichText::new(tr("VRAM")).size(10.0).monospace().color(DIM));
+                    ui.label(RichText::new(tr("overlay.vram")).size(10.0).monospace().color(DIM));
                     ui.label(
                         RichText::new(format!("{:.1}/{:.1}G", gib(used), gib(budget)))
                             .size(11.5)
@@ -1017,10 +1017,10 @@ fn hud_ticker(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, 
                 }
                 if show_dev {
                     sep(ui);
-                    ui.label(RichText::new(ui_format!("Sub {:.1}ms", stats.submit_ms)).size(10.0).monospace().color(DIM));
+                    ui.label(RichText::new(ui_format!("overlay.telemetry.submit_time", stats.submit_ms)).size(10.0).monospace().color(DIM));
                     if let Some(t) = stats.translators {
                         ui.label(
-                            RichText::new(ui_format!("Late {:.1}", t.late_lists))
+                            RichText::new(ui_format!("overlay.telemetry.late", t.late_lists))
                                 .size(10.0)
                                 .monospace()
                                 .color(if t.late_lists >= 1.0 { AMBER } else { DIM }),
@@ -1064,7 +1064,7 @@ fn hud_card(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, sh
                     ui.vertical(|ui| {
                         ui.with_layout(Layout::top_down(Align::Max), |ui| {
                             ui.label(RichText::new(format!("{:.1} ms", stats.frame_ms)).size(12.5).strong().monospace().color(TEXT));
-                            ui.label(RichText::new(ui_format!("p90 {:.0} · max {:.0}", stats.p90_ms, stats.max_ms)).size(9.5).monospace().color(DIM));
+                            ui.label(RichText::new(ui_format!("overlay.telemetry.frametime_percentiles", stats.p90_ms, stats.max_ms)).size(9.5).monospace().color(DIM));
                         });
                     });
                 });
@@ -1079,7 +1079,7 @@ fn hud_card(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, sh
                 let pct = used as f64 * 100.0 / budget.max(1) as f64;
                 let warn = crate::vram::warn_percent() as f64;
                 let col = share_color(pct, warn, 100.0);
-                kv(ui, "VRAM", format!("{:.1} / {:.1} GB · {pct:.0}%", gib(used), gib(budget)), col);
+                kv(ui, tr("overlay.vram"), format!("{:.1} / {:.1} GB · {pct:.0}%", gib(used), gib(budget)), col);
                 bar(ui, pct / 100.0, if pct >= warn { col } else { ROSE }, 2.5);
             }
             if show_cpu_ram {
@@ -1090,20 +1090,20 @@ fn hud_card(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool, sh
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if stats.ram_total > 0 {
                             ui.label(RichText::new(format!("{:.1}G", gib(stats.ram_used))).size(10.5).strong().monospace().color(TEXT));
-                            ui.label(RichText::new(tr("RAM")).size(10.5).color(DIM));
+                            ui.label(RichText::new(tr("overlay.ram")).size(10.5).color(DIM));
                         }
                     });
                 });
             }
             if show_dev {
                 hairline(ui);
-                kv(ui, "Submit", format!("{:.1} ms", stats.submit_ms), if stats.submit_ms > 30.0 { AMBER } else { SUBTEXT });
+                kv(ui, tr("overlay.submit"), format!("{:.1} ms", stats.submit_ms), if stats.submit_ms > 30.0 { AMBER } else { SUBTEXT });
                 if let Some(t) = stats.translators {
-                    kv(ui, "Late lists", format!("{:.1} · {:.0} ms", t.late_lists, t.latest_ms), if t.late_lists >= 1.0 { AMBER } else { SUBTEXT });
+                    kv(ui, tr("overlay.late_lists"), format!("{:.1} · {:.0} ms", t.late_lists, t.latest_ms), if t.late_lists >= 1.0 { AMBER } else { SUBTEXT });
                 }
             }
             if stats.pipelines_making > 0 {
-                kv(ui, "Pipelines", ui_format!("{} compiling", stats.pipelines_making), AMBER);
+                kv(ui, tr("overlay.pipelines"), ui_format!("overlay.compiling", stats.pipelines_making), AMBER);
             }
         })
         .response;
@@ -1133,7 +1133,7 @@ fn hud_pill(ui: &mut egui::Ui, stats: &Stats, opacity: f32, show_graph: bool) {
                 ui.label(RichText::new(format!("{:.1}ms", stats.frame_ms)).size(10.5).monospace().color(SUBTEXT));
                 if let Some((used, budget)) = stats.vram_local {
                     let pct = used as f64 * 100.0 / budget.max(1) as f64;
-                    pill_badge(ui, &ui_format!("VRAM {pct:.0}%", pct = pct), ROSE_SOFT, ROSE_TEXT);
+                    pill_badge(ui, &ui_format!("overlay.telemetry.vram_percent", pct = pct), ROSE_SOFT, ROSE_TEXT);
                 }
             });
         })
@@ -1175,7 +1175,7 @@ pub(crate) fn rec_mark(ctx: &egui::Context, text: &str) {
                 .corner_radius(2.0)
                 .inner_margin(Margin { left: 13, right: 12, top: 6, bottom: 6 })
                 .show(ui, |ui| {
-                    ui.label(RichText::new(tr(text)).size(14.0).strong().monospace().color(BAD));
+                    ui.label(RichText::new(text).size(14.0).strong().monospace().color(BAD));
                 })
                 .response;
             ui.painter().rect_filled(Rect::from_min_size(resp.rect.min, vec2(3.0, resp.rect.height())), 0.0, BAD);
@@ -1195,7 +1195,7 @@ fn entry_row(
 ) {
     let mut changed = false;
     let key = e.name();
-    let active = glass_row(ui, state, key, e.label, subtitle, None, e.changed(), |ui| match e.kind {
+    let active = glass_row(ui, state, key, tr(e.label_id), subtitle, None, e.changed(), |ui| match e.kind {
         Kind::Bool(b) => {
             let mut on = b.get();
             if vice_toggle(ui, &mut on).changed() {
@@ -1210,7 +1210,7 @@ fn entry_row(
             } else if unit.is_empty() {
                 format!("{v:.decimals$}")
             } else {
-                format!("{v:.decimals$} {}", tr(unit))
+                format!("{v:.decimals$} {}", unit)
             };
             ui.allocate_ui_with_layout(vec2(54.0, 20.0), Layout::right_to_left(Align::Center), |ui| {
                 ui.label(RichText::new(formatted).size(11.5).strong().color(TEXT));
@@ -1230,8 +1230,8 @@ fn entry_row(
     }
     if active {
         *inspector = InspectorInfo {
-            title: e.label.to_owned(),
-            body: e.description.to_owned(),
+            title: tr(e.label_id).to_owned(),
+            body: tr(e.description_id).to_owned(),
             reset_entry: Some(e.name()),
         };
     }
@@ -1253,7 +1253,7 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         if dlss_active {
             format!("NVIDIA DLSS {}", crate::dlss::dlss_version_label())
         } else {
-            "Game Native".to_owned()
+            tr("overlay.game_native").to_owned()
         }
     });
     let (fg_line, fg_live) = crate::framegen::status_line();
@@ -1264,7 +1264,7 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         .clone();
     let mut picked = (profile.clone(), version.clone());
 
-    section_label(ui, "Performance & Frame Pacing");
+    section_label(ui, tr("overlay.performance_and_frame_pacing"));
 
     // 1. Unified Framerate Cap dropdown (replaces bool + ms slider + quick chips).
     let capped = crate::live::FRAME_INTERVAL_SET.get();
@@ -1277,9 +1277,9 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         ui,
         state,
         "display.fps_cap",
-        "Framerate cap",
-        Some(("Applies immediately & saves across runs", DIM)),
-        Some(("LIVE", TEAL_SOFT, TEAL)),
+        tr("overlay.framerate_cap"),
+        Some((tr("overlay.applies_immediately_and_saves_across_runs"), DIM)),
+        Some((tr("overlay.live"), TEAL_SOFT, TEAL)),
         cap_modified,
         |ui| {
             egui::ComboBox::from_id_salt("victory fps cap")
@@ -1299,8 +1299,8 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
     );
     if cap_active {
         *inspector = InspectorInfo {
-            title: "Framerate Cap".to_owned(),
-            body: "Locks both ReVIctory's frame clock and the game's internal limiter to a single target rate — or Uncapped for maximum FPS. Remembered across launches.".to_owned(),
+            title: tr("overlay.framerate_cap.heading").to_owned(),
+            body: tr("overlay.locks_both_re_victory_s_frame_clock_and_the_game_s").to_owned(),
             reset_entry: None,
         };
     }
@@ -1313,14 +1313,14 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
 
     // 3. Upscaler Quality dropdown (shows active DLSS/FSR cleanly).
     let prof_idx = FSR_PROFILES.iter().position(|(k, _)| *k == picked.0).unwrap_or(0);
-    let upscaler_sub = ui_format!("Active: {active_upscaler}", active_upscaler = tr(&active_upscaler));
+    let upscaler_sub = ui_format!("overlay.upscaler.active", active_upscaler = active_upscaler);
     let prof_active = glass_row(
         ui,
         state,
         "display.upscaler",
-        "Upscaler quality",
+        tr("overlay.upscaler_quality"),
         Some((&upscaler_sub, if dlss_active { TEAL } else { DIM })),
-        Some(("NEXT RUN", ROSE_SOFT, ROSE_TEXT)),
+        Some((tr("overlay.next_run"), ROSE_SOFT, ROSE_TEXT)),
         picked.0 != "off",
         |ui| {
             egui::ComboBox::from_id_salt("victory upscaler quality")
@@ -1337,8 +1337,8 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
     );
     if prof_active {
         *inspector = InspectorInfo {
-            title: "Upscaler Quality Preset".to_owned(),
-            body: "Selects the PC upscaling render preset (Quality / Balanced / Performance) used by NVIDIA DLSS or AMD FSR on the next launch.".to_owned(),
+            title: tr("overlay.upscaler_quality_preset").to_owned(),
+            body: tr("overlay.selects_the_pc_upscaling_render_preset_quality").to_owned(),
             reset_entry: None,
         };
     }
@@ -1350,8 +1350,8 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
             ui,
             state,
             "display.fsr_ver",
-            "FSR version",
-            Some(("Live when PC FSR is active", DIM)),
+            tr("overlay.fsr_version"),
+            Some((tr("overlay.live_when_pc_fsr_is_active"), DIM)),
             None,
             false,
             |ui| {
@@ -1369,8 +1369,8 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         );
         if ver_active {
             *inspector = InspectorInfo {
-                title: "AMD FSR Version".to_owned(),
-                body: "Switches between FSR 3.1 and FSR 4 (where supported by the GPU). Applies immediately when running with the PC FSR upscaler.".to_owned(),
+                title: tr("overlay.amd_fsr_version").to_owned(),
+                body: tr("overlay.switches_between_fsr_3_1_and_fsr_4_where_supported_by").to_owned(),
                 reset_entry: None,
             };
         }
@@ -1386,13 +1386,13 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         state.fsr_next = Some(picked);
     }
 
-    section_label(ui, "Post-Processing");
+    section_label(ui, tr("overlay.post_processing"));
     for e in crate::live::entries().iter().filter(|e| e.group == "Post-processing") {
-        entry_row(ui, state, e, Some(("Switches live on next frame", DIM)), inspector);
+        entry_row(ui, state, e, Some((tr("overlay.switches_live_on_next_frame"), DIM)), inspector);
     }
 
     // Compact live session summary card.
-    section_label(ui, "Session Summary");
+    section_label(ui, tr("overlay.session_summary"));
     egui::Frame::new()
         .fill(GLASS_PANEL)
         .stroke(Stroke::new(1.0f32, BORDER_SUBTLE))
@@ -1401,14 +1401,14 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
         .show(ui, |ui| {
             ui.set_width((ui.available_width() - 2.0).max(160.0));
             ui.spacing_mut().item_spacing.y = 3.0;
-            kv(ui, "Output", ui_format!("{}×{}  ·  {} draws", stats.size.0, stats.size.1, stats.draws), TEXT);
-            kv(ui, "Upscaler", tr(&active_upscaler), if dlss_active { TEAL } else { TEXT });
+            kv(ui, tr("overlay.output"), ui_format!("overlay.x_draws", stats.size.0, stats.size.1, stats.draws), TEXT);
+            kv(ui, tr("overlay.upscaler"), active_upscaler.as_str(), if dlss_active { TEAL } else { TEXT });
             if let Some(g) = stats.generation {
                 let presented = if g.measured { format!("{:.0}", g.presented_fps) } else { format!("~{:.0}", g.presented_fps) };
-                kv(ui, "Frame gen", ui_format!("{presented} fps ({:.0} real)", g.real_fps, presented = presented), TEAL);
+                kv(ui, tr("overlay.frame_gen"), ui_format!("overlay.framegen.fps", g.real_fps, presented = presented), TEAL);
             }
             if !stats.gpu_name.is_empty() {
-                kv(ui, "Adapter", stats.gpu_name.clone(), DIM);
+                kv(ui, tr("overlay.adapter"), stats.gpu_name.clone(), DIM);
             }
         });
 }
@@ -1419,42 +1419,42 @@ fn display_tab(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, inspecto
 
 pub(super) fn knob_label(name: &str) -> &'static str {
     match name {
-        "ambientLightingQuality" => tr("Ambient lighting"),
-        "computeScratchQuality" => tr("Compute scratch buffer quality"),
-        "directionalShadowQuality" => tr("Sun shadows"),
-        "globalIlluminationQuality" => tr("Global illumination"),
-        "hairQuality" => tr("Hair"),
-        "lightingQuality" => tr("Lighting"),
-        "localShadowQuality" => tr("Local light shadows"),
-        "mirrorQuality" => tr("Mirrors"),
-        "particleQuality" => tr("Particles"),
-        "reflectionQuality" => tr("Reflections"),
-        "taa" => tr("Anti-aliasing"),
-        "tessellation" => tr("Tessellation"),
-        "textureQuality" => tr("Textures"),
-        "volumetricsQuality" => tr("Volumetrics"),
-        "volumetricsRaymarchQuality" => tr("Volumetric ray marching"),
-        "waterQuality" => tr("Water"),
-        "decalQuality" => tr("Decals"),
-        "particleLightingQuality" => tr("Particle lighting"),
-        "scatteringVolumeQuality" => tr("Light scattering"),
-        "terrainQuality" => tr("Terrain"),
-        "terrainShadowQuality" => tr("Terrain shadows"),
-        "treeQuality" => tr("Trees"),
-        "imposterQuality" => tr("Far trees"),
-        "volumetricsLightingQuality" => tr("Volumetric lighting"),
-        "waterLightingQuality" => tr("Water lighting"),
-        "waterReflectionQuality" => tr("Water reflections"),
-        "waterRefractionQuality" => tr("Water refraction"),
-        "waterSimulationQuality" => tr("Water simulation"),
-        "waterTessellationQuality" => tr("Water tessellation"),
+        "ambientLightingQuality" => tr("overlay.ambient_lighting"),
+        "computeScratchQuality" => tr("overlay.compute_scratch_buffer_quality"),
+        "directionalShadowQuality" => tr("overlay.sun_shadows"),
+        "globalIlluminationQuality" => tr("overlay.global_illumination"),
+        "hairQuality" => tr("overlay.hair"),
+        "lightingQuality" => tr("overlay.lighting"),
+        "localShadowQuality" => tr("overlay.local_light_shadows"),
+        "mirrorQuality" => tr("overlay.mirrors"),
+        "particleQuality" => tr("overlay.particles"),
+        "reflectionQuality" => tr("overlay.reflections"),
+        "taa" => tr("overlay.anti_aliasing"),
+        "tessellation" => tr("overlay.tessellation"),
+        "textureQuality" => tr("overlay.textures"),
+        "volumetricsQuality" => tr("overlay.volumetrics"),
+        "volumetricsRaymarchQuality" => tr("overlay.volumetric_ray_marching"),
+        "waterQuality" => tr("overlay.water"),
+        "decalQuality" => tr("overlay.decals"),
+        "particleLightingQuality" => tr("overlay.particle_lighting"),
+        "scatteringVolumeQuality" => tr("overlay.light_scattering"),
+        "terrainQuality" => tr("overlay.terrain"),
+        "terrainShadowQuality" => tr("overlay.terrain_shadows"),
+        "treeQuality" => tr("overlay.trees"),
+        "imposterQuality" => tr("overlay.far_trees"),
+        "volumetricsLightingQuality" => tr("overlay.volumetric_lighting"),
+        "waterLightingQuality" => tr("overlay.water_lighting"),
+        "waterReflectionQuality" => tr("common.reflect_water.label"),
+        "waterRefractionQuality" => tr("overlay.water_refraction"),
+        "waterSimulationQuality" => tr("overlay.water_simulation"),
+        "waterTessellationQuality" => tr("overlay.water_tessellation"),
         _ => "",
     }
 }
 
 fn knob_category(name: &str) -> &'static str {
     match name {
-        "directionalShadowQuality" | "localShadowQuality" | "terrainShadowQuality" => "Shadows",
+        "directionalShadowQuality" | "localShadowQuality" | "terrainShadowQuality" => "overlay.shadows",
         "globalIlluminationQuality"
         | "ambientLightingQuality"
         | "lightingQuality"
@@ -1462,9 +1462,9 @@ fn knob_category(name: &str) -> &'static str {
         | "mirrorQuality"
         | "volumetricsQuality"
         | "volumetricsLightingQuality"
-        | "scatteringVolumeQuality" => "Lighting & Reflections",
+        | "scatteringVolumeQuality" => "overlay.lighting_and_reflections",
         "textureQuality" | "taa" | "tessellation" | "terrainQuality" | "treeQuality" | "imposterQuality" | "hairQuality" | "decalQuality" => {
-            "World & Detail"
+            "overlay.world_and_detail"
         }
         "waterQuality"
         | "waterLightingQuality"
@@ -1473,64 +1473,64 @@ fn knob_category(name: &str) -> &'static str {
         | "waterSimulationQuality"
         | "waterTessellationQuality"
         | "particleQuality"
-        | "particleLightingQuality" => "Water & Particles",
-        _ => "Other",
+        | "particleLightingQuality" => "overlay.water_and_particles",
+        _ => "common.other",
     }
 }
 
 fn knob_description(name: &str) -> &'static str {
     match name {
-        "directionalShadowQuality" => tr("Sunlight shadow cascade resolution (0: 1536 px, 1: 1280 px, 2: 2048 px, 3: 4096 px). Lowering saves significant GPU shadow time."),
-        "localShadowQuality" => tr("Shadow map tile resolution for headlights, streetlamps, and indoor lights (0: 384 px, 1–2: 512 px, 3: 1024 px)."),
-        "globalIlluminationQuality" => tr("Bounce-lighting fidelity across interiors and streets. High GPU cost in dense urban scenes."),
-        "ambientLightingQuality" => tr("Ambient sky and bounce fill quality across world geometry."),
-        "reflectionQuality" => tr("Reflection resolution and update fidelity on glass, water, and vehicles."),
-        "taa" => tr("Built-in Temporal Anti-Aliasing and subpixel jitter. When DLSS or FSR is active, the upscaler handles temporal anti-aliasing."),
-        "textureQuality" => tr("Streaming mip bias and surface detail resolution. Directly impacts VRAM usage."),
-        "volumetricsQuality" => tr("Volumetric fog, clouds, and atmospheric light shafts."),
-        "treeQuality" => tr("Near-field foliage density, branches, and leaf geometry detail."),
-        "imposterQuality" => tr("Distant tree and foliage billboard quality."),
-        "waterQuality" => tr("Ocean and water surface shading detail."),
-        _ => tr("Adjusts this in-game graphics tier. Stage changes, then click Apply in the footer to rebuild live."),
+        "directionalShadowQuality" => tr("graphics.directional_shadow_quality.help"),
+        "localShadowQuality" => tr("graphics.local_shadow_quality.help"),
+        "globalIlluminationQuality" => tr("graphics.global_illumination_quality.help"),
+        "ambientLightingQuality" => tr("graphics.ambient_lighting_quality.help"),
+        "reflectionQuality" => tr("graphics.reflection_quality.help"),
+        "taa" => tr("graphics.taa.help"),
+        "textureQuality" => tr("graphics.texture_quality.help"),
+        "volumetricsQuality" => tr("graphics.volumetrics_quality.help"),
+        "treeQuality" => tr("graphics.tree_quality.help"),
+        "imposterQuality" => tr("overlay.distant_tree_and_foliage_billboard_quality"),
+        "waterQuality" => tr("overlay.ocean_and_water_surface_shading_detail"),
+        _ => tr("overlay.adjusts_this_in_game_graphics_tier_stage_changes_then"),
     }
 }
 
 /// The text of value `v` of a level (used by tooltips and tests).
 pub(crate) fn knob_value(name: &str, v: u32) -> String {
     match (name, v) {
-        ("directionalShadowQuality", 0) => tr("1536 px cascades").to_owned(),
-        ("directionalShadowQuality", 1) => tr("1280 px cascades").to_owned(),
-        ("directionalShadowQuality", 2) => tr("2048 px cascades").to_owned(),
-        ("directionalShadowQuality", 3) => tr("4096 px cascades").to_owned(),
-        ("localShadowQuality", 0) => tr("384 px tiles").to_owned(),
-        ("localShadowQuality", 1 | 2) => ui_format!("512 px tiles ({v})", v = v),
-        ("localShadowQuality", 3) => tr("1024 px tiles").to_owned(),
-        ("taa", 0) => tr("Off (no TAA, no jitter)").to_owned(),
-        ("taa", 1) => tr("TAA (Standard)").to_owned(),
-        ("taa", 2) => tr("TAA High (with pre-pass)").to_owned(),
-        _ => ui_format!("Level {v}", v = v),
+        ("directionalShadowQuality", 0) => tr("overlay.1536_px_cascades").to_owned(),
+        ("directionalShadowQuality", 1) => tr("overlay.1280_px_cascades").to_owned(),
+        ("directionalShadowQuality", 2) => tr("overlay.2048_px_cascades").to_owned(),
+        ("directionalShadowQuality", 3) => tr("overlay.4096_px_cascades").to_owned(),
+        ("localShadowQuality", 0) => tr("overlay.384_px_tiles").to_owned(),
+        ("localShadowQuality", 1 | 2) => ui_format!("overlay.512_px_tiles_v", v = v),
+        ("localShadowQuality", 3) => tr("overlay.1024_px_tiles").to_owned(),
+        ("taa", 0) => tr("overlay.off_no_taa_no_jitter").to_owned(),
+        ("taa", 1) => tr("overlay.taa_standard").to_owned(),
+        ("taa", 2) => tr("overlay.taa_high_with_pre_pass").to_owned(),
+        _ => ui_format!("overlay.level_v", v = v),
     }
 }
 
 /// Human-readable short value for the inline stepper.
 fn knob_short_value(name: &str, v: u32) -> String {
     match (name, v) {
-        ("directionalShadowQuality", 0) => tr("Med · 1536").to_owned(),
-        ("directionalShadowQuality", 1) => tr("Low · 1280").to_owned(),
-        ("directionalShadowQuality", 2) => tr("High · 2048").to_owned(),
-        ("directionalShadowQuality", 3) => tr("Ultra · 4096").to_owned(),
-        ("localShadowQuality", 0) => tr("Low · 384").to_owned(),
-        ("localShadowQuality", 1) => tr("Med · 512").to_owned(),
-        ("localShadowQuality", 2) => tr("High · 512+").to_owned(),
-        ("localShadowQuality", 3) => tr("Ultra · 1024").to_owned(),
-        ("taa", 0) => tr("Off").to_owned(),
+        ("directionalShadowQuality", 0) => tr("overlay.med_1536").to_owned(),
+        ("directionalShadowQuality", 1) => tr("overlay.low_1280").to_owned(),
+        ("directionalShadowQuality", 2) => tr("overlay.high_2048").to_owned(),
+        ("directionalShadowQuality", 3) => tr("overlay.ultra_4096").to_owned(),
+        ("localShadowQuality", 0) => tr("overlay.low_384").to_owned(),
+        ("localShadowQuality", 1) => tr("overlay.med_512").to_owned(),
+        ("localShadowQuality", 2) => tr("overlay.high_512").to_owned(),
+        ("localShadowQuality", 3) => tr("overlay.ultra_1024").to_owned(),
+        ("taa", 0) => tr("common.off").to_owned(),
         ("taa", 1) => "TAA".to_owned(),
-        ("taa", 2) => tr("TAA High").to_owned(),
-        (_, 0) => tr("Low").to_owned(),
-        (_, 1) => tr("Medium").to_owned(),
-        (_, 2) => tr("High").to_owned(),
-        (_, 3) => tr("Ultra").to_owned(),
-        _ => ui_format!("Tier {v}", v = v),
+        ("taa", 2) => tr("overlay.taa_high").to_owned(),
+        (_, 0) => tr("common.low").to_owned(),
+        (_, 1) => tr("common.medium").to_owned(),
+        (_, 2) => tr("common.high").to_owned(),
+        (_, 3) => tr("overlay.ultra").to_owned(),
+        _ => ui_format!("overlay.tier_v", v = v),
     }
 }
 
@@ -1567,7 +1567,7 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
     let settings = super::feed::title_settings();
     let Some(settings) = settings.as_ref() else {
         ui.add_space(6.0);
-        note(ui, "Waiting for the game to publish its graphics quality settings...", DIM);
+        note(ui, tr("overlay.waiting_for_the_game_to_publish_its_graphics_quality"), DIM);
         return;
     };
     let editable = settings.edit.is_ok();
@@ -1582,7 +1582,7 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
         let age = at.elapsed().as_secs_f32();
         match outcome {
             Outcome::Waiting => {
-                note(ui, &ui_format!("{what} ({age:.0}s)", what = what, age = age), AMBER);
+                note(ui, &ui_format!("overlay.graphics.outcome_age", what = what, age = age), AMBER);
                 ui.add_space(4.0);
             }
             Outcome::Refused => {
@@ -1597,11 +1597,12 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
         }
     }
 
-    section_label(ui, "Quick Quality Preset");
+    section_label(ui, tr("overlay.quick_quality_preset"));
+    let count = victory_core::plural_format!("overlay.knob.count", settings.knobs.len());
     let sync_status = match settings.update {
-        (0, _) | (_, None) => ui_format!("{} knobs · {:.0}s ago", settings.knobs.len(), settings.at.elapsed().as_secs_f32()),
-        (n, Some(ago)) if ago < 2.0 => ui_format!("{} knobs · sync active ({n})", settings.knobs.len(), n = n),
-        (_, Some(ago)) => ui_format!("{} knobs · last sync {ago:.0}s ago", settings.knobs.len(), ago = ago),
+        (0, _) | (_, None) => ui_format!("overlay.knob.updated", settings.at.elapsed().as_secs_f32(), count = count),
+        (n, Some(ago)) if ago < 2.0 => ui_format!("overlay.knob.sync_active", count = count, n = n),
+        (_, Some(ago)) => ui_format!("overlay.knob.last_sync", count = count, ago = ago),
     };
     ui.label(RichText::new(sync_status).size(10.0).color(FAINT));
     egui::Frame::new()
@@ -1613,7 +1614,7 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
             ui.set_width((ui.available_width() - 2.0).max(160.0));
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                for (label, tier) in [("Performance", 0), ("Balanced", 1), ("High", 2), ("Ultra", 3)] {
+                for (label, tier) in [(tr("common.performance"), 0), (tr("common.balanced"), 1), (tr("common.high"), 2), (tr("overlay.ultra"), 3)] {
                     if chip_button(ui, label, false, editable).clicked() {
                         stage_quality_preset(state, &settings.knobs, tier);
                     }
@@ -1621,7 +1622,7 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
             });
         });
 
-    let categories = ["Shadows", "Lighting & Reflections", "World & Detail", "Water & Particles", "Other"];
+    let categories = ["overlay.shadows", "overlay.lighting_and_reflections", "overlay.world_and_detail", "overlay.water_and_particles", "common.other"];
     for (cat_idx, cat) in categories.iter().enumerate() {
         let group: Vec<&TitleKnob> = settings.knobs.iter().filter(|k| knob_category(k.name) == *cat).collect();
         if group.is_empty() {
@@ -1649,7 +1650,7 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
                         k.name,
                         display,
                         None,
-                        if edited { Some(("PENDING", ROSE_SOFT, ROSE_TEXT)) } else { None },
+                        if edited { Some((tr("overlay.pending"), ROSE_SOFT, ROSE_TEXT)) } else { None },
                         edited || k.value != k.start,
                         |ui| {
                             let delta = vice_stepper(ui, &short, edited, editable);
@@ -1667,9 +1668,9 @@ fn graphics_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspec
                     }
                     if active {
                         let extra = if edited {
-                            ui_format!(" Pending: {} (live: {}).", knob_value(k.name, chosen), knob_value(k.name, k.value))
+                            ui_format!("overlay.pending_live", knob_value(k.name, chosen), knob_value(k.name, k.value))
                         } else {
-                            ui_format!(" Current: {}.", knob_value(k.name, k.value))
+                            ui_format!("overlay.current", knob_value(k.name, k.value))
                         };
                         *inspector = InspectorInfo {
                             title: display.to_owned(),
@@ -1690,31 +1691,31 @@ fn lighting_tab(ui: &mut egui::Ui, state: &mut MenuState, ambient_on: bool, insp
     if !ambient_on {
         note(
             ui,
-            "Indirect light stand-in is inactive this run (ray tracing active or VICTORY_AMBIENT unset at launch).",
+            tr("overlay.indirect_light_stand_in_is_inactive_this_run_ray"),
             AMBER,
         );
         ui.add_space(6.0);
     }
 
-    section_label(ui, "Ambient & Crease Lighting");
-    entry_row_by_name(ui, state, "VICTORY_AMBIENT", Some(("Hotkeys: F6 / F7", DIM)), inspector);
-    entry_row_by_name(ui, state, "VICTORY_AMBIENT_SHADE on", Some(("Depth contact AO · Hotkey: F8", DIM)), inspector);
+    section_label(ui, tr("overlay.ambient_and_crease_lighting"));
+    entry_row_by_name(ui, state, "VICTORY_AMBIENT", Some((tr("overlay.hotkeys_f6_f7"), DIM)), inspector);
+    entry_row_by_name(ui, state, "VICTORY_AMBIENT_SHADE on", Some((tr("overlay.depth_contact_ao_hotkey_f8"), DIM)), inspector);
     if crate::live::AMBIENT_SHADED.get() {
         entry_row_by_name(ui, state, "VICTORY_AMBIENT_SHADE strength", None, inspector);
     }
 
-    section_label(ui, "Indoor Reflections");
+    section_label(ui, tr("overlay.indoor_reflections"));
     entry_row_by_name(
         ui,
         state,
         "VICTORY_REFLECT_STANDIN",
-        Some(("Prevents sky bleed on indoor floors when RT is off", DIM)),
+        Some((tr("overlay.prevents_sky_bleed_on_indoor_floors_when_rt_is_off"), DIM)),
         inspector,
     );
 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if chip_button(ui, "Restore Launch Lighting (F9)", false, true).clicked() {
+        if chip_button(ui, tr("overlay.restore_launch_lighting_f9"), false, true).clicked() {
             crate::ambient::reset();
             tracing::info!("menu: lighting back to what the run started with");
         }
@@ -1729,13 +1730,13 @@ fn lighting_tab(ui: &mut egui::Ui, state: &mut MenuState, ambient_on: bool, insp
         .show(ui, |ui| {
             ui.set_width((ui.available_width() - 2.0).max(160.0));
             ui.label(
-                RichText::new(tr("17 advanced lighting stand-in parameters (probe settle, ray-miss bounds, glass/water gates, depth collisions) are kept in the opt-in Dev tab."))
+                RichText::new(tr("overlay.17_advanced_lighting_stand_in_parameters_probe_settle"))
                     .size(10.5)
                     .color(DIM),
             );
             if !crate::live::DEV_MODE.get() {
                 ui.add_space(4.0);
-                if chip_button(ui, "Enable Dev Tab", false, true).clicked() {
+                if chip_button(ui, tr("overlay.enable_dev_tab"), false, true).clicked() {
                     crate::live::DEV_MODE.set(true);
                     crate::overlay::save("dev_mode", "1");
                     state.tab = Tab::Dev;
@@ -1751,7 +1752,7 @@ fn lighting_tab(ui: &mut egui::Ui, state: &mut MenuState, ambient_on: bool, insp
 fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut InspectorInfo) {
     let current = language();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Interface language")).strong().color(TEXT));
+        ui.label(RichText::new(tr("overlay.interface_language")).strong().color(TEXT));
         egui::ComboBox::from_id_salt("overlay language")
             .selected_text(current.name())
             .show_ui(ui, |ui| {
@@ -1766,19 +1767,19 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
             });
     });
     if let Some(err) = &state.language_save_error {
-        note(ui, &ui_format!("Could not save the language preference: {}", err), BAD);
+        note(ui, &ui_format!("overlay.language.save_failed", err), BAD);
     }
 
-    section_label(ui, "F3 Performance HUD");
+    section_label(ui, tr("overlay.f3_performance_hud"));
 
     let mut hud_on = super::hud_shown();
     let shown_active = glass_row(
         ui,
         state,
         "overlay.hud_shown",
-        "Show F3 HUD",
-        Some(("Hotkey: F3 · Remembers state across restarts", DIM)),
-        Some(("LIVE", TEAL_SOFT, TEAL)),
+        tr("overlay.show_f3_hud"),
+        Some((tr("overlay.hotkey_f3_remembers_state_across_restarts"), DIM)),
+        Some((tr("overlay.live"), TEAL_SOFT, TEAL)),
         hud_on,
         |ui| {
             if vice_toggle(ui, &mut hud_on).changed() {
@@ -1788,8 +1789,8 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
     );
     if shown_active {
         *inspector = InspectorInfo {
-            title: "Show F3 Performance HUD".to_owned(),
-            body: "Toggles the in-game F3 telemetry overlay. Your open or closed choice is saved in overlay.txt and restored on the next launch.".to_owned(),
+            title: tr("overlay.show_f3_performance_hud").to_owned(),
+            body: tr("overlay.toggles_the_in_game_f3_telemetry_overlay_your_open_or").to_owned(),
             reset_entry: None,
         };
     }
@@ -1799,17 +1800,17 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
         ui,
         state,
         "overlay.hud_style",
-        "HUD layout",
-        Some(("Frameless, Compact Bar, Telemetry Card, or Compact Badge", DIM)),
-        Some(("LIVE", TEAL_SOFT, TEAL)),
+        tr("overlay.hud_layout"),
+        Some((tr("overlay.frameless_compact_bar_telemetry_card_or_compact_badge"), DIM)),
+        Some((tr("overlay.live"), TEAL_SOFT, TEAL)),
         false,
         |ui| {
             egui::ComboBox::from_id_salt("victory hud style")
-                .selected_text(RichText::new(tr(cur_style.label())).size(11.5).strong().color(TEXT))
+                .selected_text(RichText::new(tr(cur_style.label_id())).size(11.5).strong().color(TEXT))
                 .width(154.0)
                 .show_ui(ui, |ui| {
                     for s in HudStyle::ALL {
-                        if ui.selectable_label(cur_style == s, tr(s.label())).clicked() {
+                        if ui.selectable_label(cur_style == s, tr(s.label_id())).clicked() {
                             crate::live::set_hud_style(s);
                         }
                     }
@@ -1818,8 +1819,8 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
     );
     if style_active {
         *inspector = InspectorInfo {
-            title: "F3 HUD Layout".to_owned(),
-            body: "Choose how the F3 performance overlay is drawn: Frameless (shadowed telemetry with no box), Compact Bar, Telemetry Card, or Compact Badge.".to_owned(),
+            title: tr("overlay.f3_hud_layout").to_owned(),
+            body: tr("overlay.choose_how_the_f3_performance_overlay_is_drawn").to_owned(),
             reset_entry: None,
         };
     }
@@ -1829,17 +1830,17 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
         ui,
         state,
         "overlay.hud_corner",
-        "HUD position",
+        tr("overlay.hud_position"),
         None,
         None,
         false,
         |ui| {
             egui::ComboBox::from_id_salt("victory hud corner")
-                .selected_text(RichText::new(tr(cur_corner.label())).size(11.5).color(TEXT))
+                .selected_text(RichText::new(tr(cur_corner.label_id())).size(11.5).color(TEXT))
                 .width(154.0)
                 .show_ui(ui, |ui| {
                     for c in HudCorner::ALL {
-                        if ui.selectable_label(cur_corner == c, tr(c.label())).clicked() {
+                        if ui.selectable_label(cur_corner == c, tr(c.label_id())).clicked() {
                             crate::live::set_hud_corner(c);
                         }
                     }
@@ -1848,8 +1849,8 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
     );
     if corner_active {
         *inspector = InspectorInfo {
-            title: "F3 HUD Position".to_owned(),
-            body: "Anchors the F3 overlay to any corner of the screen (Horizontal Ticker switches between top-center and bottom-center).".to_owned(),
+            title: tr("overlay.f3_hud_position").to_owned(),
+            body: tr("overlay.anchors_the_f3_overlay_to_any_corner_of_the_screen").to_owned(),
             reset_entry: None,
         };
     }
@@ -1857,15 +1858,15 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
     entry_row_by_name(ui, state, "VICTORY_HUD_OPACITY", None, inspector);
     entry_row_by_name(ui, state, "VICTORY_OVERLAY_SCALE", None, inspector);
 
-    section_label(ui, "F3 HUD Metrics");
+    section_label(ui, tr("overlay.f3_hud_metrics"));
     entry_row_by_name(ui, state, "VICTORY_HUD_GRAPH", None, inspector);
     entry_row_by_name(ui, state, "VICTORY_HUD_CPU_RAM", None, inspector);
-    entry_row_by_name(ui, state, "VICTORY_HUD_DEV", Some(("Submit ms & Late command lists", DIM)), inspector);
+    entry_row_by_name(ui, state, "VICTORY_HUD_DEV", Some((tr("overlay.submit_ms_and_late_command_lists"), DIM)), inspector);
 
-    section_label(ui, "Interface & Extra Tabs");
+    section_label(ui, tr("overlay.interface_and_extra_tabs"));
     entry_row_by_name(ui, state, "VICTORY_STARTUP_CARD", None, inspector);
-    entry_row_by_name(ui, state, "VICTORY_CHEATS", Some(("Adds Cheats tab to F1 drawer", DIM)), inspector);
-    entry_row_by_name(ui, state, "VICTORY_DEV_MODE", Some(("Adds Dev telemetry, tools & deep tuning tab", DIM)), inspector);
+    entry_row_by_name(ui, state, "VICTORY_CHEATS", Some((tr("overlay.adds_cheats_tab_to_f1_drawer"), DIM)), inspector);
+    entry_row_by_name(ui, state, "VICTORY_DEV_MODE", Some((tr("overlay.adds_dev_telemetry_tools_and_deep_tuning_tab"), DIM)), inspector);
 }
 
 // ============================================================================
@@ -1875,26 +1876,26 @@ fn overlay_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspect
 fn cheat_description(cheat: super::feed::Cheat) -> &'static str {
     use super::feed::Cheat;
     match cheat {
-        Cheat::Heal => "Refills the player's health to full immediately.",
-        Cheat::ClearWanted => "Clears all active wanted stars immediately.",
-        Cheat::WantedUp => "Raises the current wanted level by one star.",
-        Cheat::WantedDown => "Lowers the current wanted level by one star.",
-        Cheat::NeverWanted(_) => "Continuously clears wanted level while enabled so police never pursue you.",
-        Cheat::RepairVehicle => "Restores the current vehicle's body, panels, and engine health.",
-        Cheat::VehicleGodMode(_) => "Continuously repairs your current vehicle on every tick while driving.",
-        Cheat::FlipVehicle => "Levels an overturned vehicle upright and clears any frozen state.",
-        Cheat::DeleteVehicle => "Removes your current vehicle (or the last vehicle you spawned).",
-        Cheat::WarpIntoLastVehicle => "Warps the player directly into the driver seat of the last spawned vehicle.",
-        Cheat::NextWeather => "Cycles the world to the next weather type.",
-        Cheat::SetWeather { .. } => "Switches the world immediately to the chosen weather type (with optional lock).",
-        Cheat::SetHour(_) | Cheat::SetTime { .. } => "Sets the in-game clock to the chosen time of day.",
-        Cheat::FreezeTime(_) => "Pauses or resumes the in-game time-of-day clock.",
-        Cheat::SpawnVehicle { .. } => "Spawns any vehicle from the game's live catalog on the ground with active physics, optionally seating you inside.",
-        Cheat::AddCash => "Grants ~$100,000 through the game's reward transaction.",
-        Cheat::GodMode(_) => "Continuously refills player health while enabled.",
-        Cheat::EquipClothing { .. } => "Streams (if needed) and equips an outfit or individual clothing item live on your active character.",
-        Cheat::RemoveClothing { .. } => "Removes the selected outfit or clothing item from your active character.",
-        Cheat::RefreshCatalogs => "Re-scans the game's live vehicle, weather, and active character wardrobe catalogs.",
+        Cheat::Heal => tr("overlay.refills_the_player_s_health_to_full_immediately"),
+        Cheat::ClearWanted => tr("overlay.clears_all_active_wanted_stars_immediately"),
+        Cheat::WantedUp => tr("overlay.raises_the_current_wanted_level_by_one_star"),
+        Cheat::WantedDown => tr("overlay.lowers_the_current_wanted_level_by_one_star"),
+        Cheat::NeverWanted(_) => tr("overlay.continuously_clears_wanted_level_while_enabled_so"),
+        Cheat::RepairVehicle => tr("overlay.restores_the_current_vehicle_s_body_panels_and_engine"),
+        Cheat::VehicleGodMode(_) => tr("overlay.continuously_repairs_your_current_vehicle_on_every"),
+        Cheat::FlipVehicle => tr("overlay.levels_an_overturned_vehicle_upright_and_clears_any"),
+        Cheat::DeleteVehicle => tr("overlay.removes_your_current_vehicle_or_the_last_vehicle_you"),
+        Cheat::WarpIntoLastVehicle => tr("overlay.warps_the_player_directly_into_the_driver_seat_of_the"),
+        Cheat::NextWeather => tr("overlay.cycles_the_world_to_the_next_weather_type"),
+        Cheat::SetWeather { .. } => tr("overlay.switches_the_world_immediately_to_the_chosen_weather"),
+        Cheat::SetHour(_) | Cheat::SetTime { .. } => tr("overlay.sets_the_in_game_clock_to_the_chosen_time_of_day"),
+        Cheat::FreezeTime(_) => tr("overlay.pauses_or_resumes_the_in_game_time_of_day_clock"),
+        Cheat::SpawnVehicle { .. } => tr("overlay.spawns_any_vehicle_from_the_game_s_live_catalog_on_the"),
+        Cheat::AddCash => tr("overlay.grants_100_000_through_the_game_s_reward_transaction"),
+        Cheat::GodMode(_) => tr("overlay.continuously_refills_player_health_while_enabled"),
+        Cheat::EquipClothing { .. } => tr("overlay.streams_if_needed_and_equips_an_outfit_or_individual"),
+        Cheat::RemoveClothing { .. } => tr("overlay.removes_the_selected_outfit_or_clothing_item_from_your"),
+        Cheat::RefreshCatalogs => tr("overlay.re_scans_the_game_s_live_vehicle_weather_and_active"),
     }
 }
 
@@ -1904,7 +1905,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     use super::feed::{Cheat, Outcome};
     let cheats = super::feed::cheats();
     let Some(each) = cheats.each.as_ref() else {
-        note(ui, "Verifying game functions once loaded...", AMBER);
+        note(ui, tr("overlay.verifying_game_functions_once_loaded"), AMBER);
         return;
     };
     let allowed = |c: Cheat| each.iter().any(|(kind, result)| *kind == c.kind() && result.is_ok());
@@ -1938,11 +1939,11 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     // ------------------------------------------------------------------------
     // 1. Player & Wanted
     // ------------------------------------------------------------------------
-    section_label(ui, "Player & Wanted");
+    section_label(ui, tr("overlay.player_and_wanted"));
 
     let god_ok = allowed(Cheat::GodMode(false));
     let mut god = super::feed::god_mode();
-    let god_active = glass_row(ui, state, "cheat.god", "God mode", Some(("Continuously refills player health", DIM)), None, god, |ui| {
+    let god_active = glass_row(ui, state, "cheat.god", tr("overlay.god_mode"), Some((tr("overlay.continuously_refills_player_health"), DIM)), None, god, |ui| {
         ui.add_enabled_ui(god_ok, |ui| {
             if vice_toggle(ui, &mut god).changed() {
                 super::feed::request_cheat(Cheat::GodMode(god));
@@ -1951,7 +1952,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     });
     if god_active {
         *inspector = InspectorInfo {
-            title: "God Mode".to_owned(),
+            title: tr("overlay.god_mode.heading").to_owned(),
             body: cheat_description(Cheat::GodMode(false)).to_owned(),
             reset_entry: None,
         };
@@ -1963,8 +1964,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         ui,
         state,
         "cheat.never_wanted",
-        "Never wanted",
-        Some(("Keeps police wanted level at 0", DIM)),
+        tr("overlay.never_wanted"),
+        Some((tr("overlay.keeps_police_wanted_level_at_0"), DIM)),
         None,
         never_wanted,
         |ui| {
@@ -1977,7 +1978,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     );
     if nw_active {
         *inspector = InspectorInfo {
-            title: "Never Wanted".to_owned(),
+            title: tr("overlay.never_wanted.heading").to_owned(),
             body: cheat_description(Cheat::NeverWanted(false)).to_owned(),
             reset_entry: None,
         };
@@ -1988,27 +1989,27 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     let clear_ok = allowed(Cheat::ClearWanted);
     let up_ok = allowed(Cheat::WantedUp);
     let down_ok = allowed(Cheat::WantedDown);
-    let quick_active = glass_row(ui, state, "cheat.quick_player", "Quick actions", None, None, false, |ui| {
+    let quick_active = glass_row(ui, state, "cheat.quick_player", tr("overlay.quick_actions"), None, None, false, |ui| {
         if chip_button(ui, "+1 ★", false, up_ok).clicked() {
             super::feed::request_cheat(Cheat::WantedUp);
         }
         if chip_button(ui, "-1 ★", false, down_ok).clicked() {
             super::feed::request_cheat(Cheat::WantedDown);
         }
-        if chip_button(ui, "Clear ★", false, clear_ok).clicked() {
+        if chip_button(ui, tr("overlay.favorites.clear"), false, clear_ok).clicked() {
             super::feed::request_cheat(Cheat::ClearWanted);
         }
-        if chip_button(ui, "+$100K", false, cash_ok).clicked() {
+        if chip_button(ui, tr("overlay.100k"), false, cash_ok).clicked() {
             super::feed::request_cheat(Cheat::AddCash);
         }
-        if chip_button(ui, "Heal", false, heal_ok).clicked() {
+        if chip_button(ui, tr("overlay.heal"), false, heal_ok).clicked() {
             super::feed::request_cheat(Cheat::Heal);
         }
     });
     if quick_active {
         *inspector = InspectorInfo {
-            title: "Quick Player Actions".to_owned(),
-            body: "Instantly refill health, add $100,000, or adjust your wanted level.".to_owned(),
+            title: tr("overlay.quick_player_actions").to_owned(),
+            body: tr("overlay.instantly_refill_health_add_100_000_or_adjust_your").to_owned(),
             reset_entry: None,
         };
     }
@@ -2016,7 +2017,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     // ------------------------------------------------------------------------
     // 2. Vehicle Spawner (Live Catalog + Search + Class Filter + Spawn Inside)
     // ------------------------------------------------------------------------
-    section_label(ui, &ui_format!("Vehicle Spawner ({})", vehicles.len()));
+    section_label(ui, &ui_format!("overlay.vehicle_spawner", vehicles.len()));
 
     let spawn_ok = allowed(Cheat::SpawnVehicle { hash: 0, warp_in: false });
     let mut veh_classes: Vec<String> = Vec::new();
@@ -2041,12 +2042,12 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     let selected_veh_label = filtered_vehicles
         .iter()
         .find(|v| v.hash == state.veh_selected_hash)
-        .map(|v| format!("{}  [{}]", v.display_label(), tr(&v.class_name)))
+        .map(|v| format!("{}  [{}]", v.display_label(), victory_core::i18n::tr_in("vehicle_class", &v.class_name)))
         .unwrap_or_else(|| {
             if vehicles.is_empty() {
-                tr("Waiting for game catalog...").to_owned()
+                tr("overlay.waiting_for_game_catalog").to_owned()
             } else {
-                tr("No matching vehicles").to_owned()
+                tr("overlay.no_matching_vehicles").to_owned()
             }
         });
 
@@ -2064,19 +2065,19 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                 let search_w = (ui.available_width() - 146.0).max(110.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut state.veh_search)
-                        .hint_text(tr("Search vehicle..."))
+                        .hint_text(tr("overlay.search_vehicle"))
                         .desired_width(search_w),
                 );
-                let cls_text = if state.veh_class.is_empty() { tr("All classes") } else { tr(&state.veh_class) };
+                let cls_text = if state.veh_class.is_empty() { tr("overlay.all_classes") } else { victory_core::i18n::tr_in("vehicle_class", &state.veh_class) };
                 egui::ComboBox::from_id_salt("cheat veh class")
                     .selected_text(RichText::new(cls_text).size(11.0).color(TEXT))
                     .width(134.0)
                     .show_ui(ui, |ui| {
-                        if ui.selectable_label(state.veh_class.is_empty(), tr("All classes")).clicked() {
+                        if ui.selectable_label(state.veh_class.is_empty(), tr("overlay.all_classes")).clicked() {
                             state.veh_class.clear();
                         }
                         for cls in &veh_classes {
-                            if ui.selectable_label(state.veh_class == *cls, tr(cls)).clicked() {
+                            if ui.selectable_label(state.veh_class == *cls, victory_core::i18n::tr_in("vehicle_class", cls)).clicked() {
                                 state.veh_class = cls.clone();
                             }
                         }
@@ -2091,7 +2092,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                 .height(260.0)
                 .show_ui(ui, |ui| {
                     for v in &filtered_vehicles {
-                        let label = format!("{}  ·  {}", v.display_label(), tr(&v.class_name));
+                        let label = format!("{}  ·  {}", v.display_label(), victory_core::i18n::tr_in("vehicle_class", &v.class_name));
                         if ui.selectable_label(state.veh_selected_hash == v.hash, label).clicked() {
                             state.veh_selected_hash = v.hash;
                         }
@@ -2101,16 +2102,16 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
             // Row 3: Spawn in Vehicle toggle + Spawn button
             ui.horizontal(|ui| {
                 vice_toggle(ui, &mut state.veh_spawn_inside);
-                ui.label(RichText::new(tr("Spawn in vehicle")).size(11.5).color(if state.veh_spawn_inside { TEXT } else { DIM }));
+                ui.label(RichText::new(tr("overlay.spawn_in_vehicle")).size(11.5).color(if state.veh_spawn_inside { TEXT } else { DIM }));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let can_spawn = spawn_ok && state.veh_selected_hash != 0;
-                    if chip_button(ui, "Spawn Vehicle", can_spawn, can_spawn).clicked() {
+                    if chip_button(ui, tr("overlay.spawn_vehicle.button"), can_spawn, can_spawn).clicked() {
                         super::feed::request_cheat(Cheat::SpawnVehicle {
                             hash: state.veh_selected_hash,
                             warp_in: state.veh_spawn_inside,
                         });
                     }
-                    if chip_button(ui, "↻", false, allowed(Cheat::RefreshCatalogs)).on_hover_text(tr("Refresh live catalogs")).clicked() {
+                    if chip_button(ui, "↻", false, allowed(Cheat::RefreshCatalogs)).on_hover_text(tr("overlay.refresh_live_catalogs")).clicked() {
                         super::feed::request_cheat(Cheat::RefreshCatalogs);
                     }
                 });
@@ -2124,8 +2125,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         ui,
         state,
         "cheat.veh_god",
-        "Vehicle god mode",
-        Some(("Continuously repairs your active vehicle", DIM)),
+        tr("overlay.vehicle_god_mode"),
+        Some((tr("overlay.continuously_repairs_your_active_vehicle"), DIM)),
         None,
         vgod,
         |ui| {
@@ -2138,7 +2139,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     );
     if vgod_active {
         *inspector = InspectorInfo {
-            title: "Vehicle God Mode".to_owned(),
+            title: tr("overlay.vehicle_god_mode.heading").to_owned(),
             body: cheat_description(Cheat::VehicleGodMode(false)).to_owned(),
             reset_entry: None,
         };
@@ -2148,24 +2149,24 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     let flip_ok = allowed(Cheat::FlipVehicle);
     let warp_ok = allowed(Cheat::WarpIntoLastVehicle);
     let del_ok = allowed(Cheat::DeleteVehicle);
-    let vutil_active = glass_row(ui, state, "cheat.veh_utils", "Vehicle actions", None, None, false, |ui| {
-        if chip_button(ui, "Delete", false, del_ok).clicked() {
+    let vutil_active = glass_row(ui, state, "cheat.veh_utils", tr("overlay.vehicle_actions"), None, None, false, |ui| {
+        if chip_button(ui, tr("overlay.delete"), false, del_ok).clicked() {
             super::feed::request_cheat(Cheat::DeleteVehicle);
         }
-        if chip_button(ui, "Enter Last", false, warp_ok).clicked() {
+        if chip_button(ui, tr("overlay.enter_last"), false, warp_ok).clicked() {
             super::feed::request_cheat(Cheat::WarpIntoLastVehicle);
         }
-        if chip_button(ui, "Flip", false, flip_ok).clicked() {
+        if chip_button(ui, tr("overlay.flip"), false, flip_ok).clicked() {
             super::feed::request_cheat(Cheat::FlipVehicle);
         }
-        if chip_button(ui, "Repair", false, rep_ok).clicked() {
+        if chip_button(ui, tr("overlay.repair"), false, rep_ok).clicked() {
             super::feed::request_cheat(Cheat::RepairVehicle);
         }
     });
     if vutil_active {
         *inspector = InspectorInfo {
-            title: "Vehicle Actions".to_owned(),
-            body: "Repair damage, flip an overturned car upright, jump back into your last spawned car, or delete it.".to_owned(),
+            title: tr("overlay.vehicle_actions.heading").to_owned(),
+            body: tr("overlay.repair_damage_flip_an_overturned_car_upright_jump_back").to_owned(),
             reset_entry: None,
         };
     }
@@ -2174,9 +2175,9 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     // 3. Wardrobe — Live Clothing & Outfit Changer
     // ------------------------------------------------------------------------
     let wardrobe_title = if clothing_cat.character_label.as_str().is_empty() {
-        tr("Wardrobe · Live Clothing").to_owned()
+        tr("overlay.wardrobe_live_clothing").to_owned()
     } else {
-        ui_format!("Wardrobe · {} ({} outfits · {} items)", clothing_cat.character_label, clothing_cat.outfits.len(), clothing_cat.items.len())
+        ui_format!("overlay.wardrobe.summary", clothing_cat.character_label, ui_format!("overlay.outfits", clothing_cat.outfits.len()), ui_format!("overlay.items", clothing_cat.items.len()))
     };
     section_label(ui, &wardrobe_title);
 
@@ -2194,14 +2195,14 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
 
             // Mode toggle: Outfits vs Individual Clothing Items
             ui.horizontal(|ui| {
-                if chip_button(ui, &ui_format!("Outfits ({})", clothing_cat.outfits.len()), !state.wardrobe_mode_items, true).clicked() {
+                if chip_button(ui, &ui_format!("overlay.outfits", clothing_cat.outfits.len()), !state.wardrobe_mode_items, true).clicked() {
                     state.wardrobe_mode_items = false;
                 }
-                if chip_button(ui, &ui_format!("Items ({})", clothing_cat.items.len()), state.wardrobe_mode_items, true).clicked() {
+                if chip_button(ui, &ui_format!("overlay.items", clothing_cat.items.len()), state.wardrobe_mode_items, true).clicked() {
                     state.wardrobe_mode_items = true;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if chip_button(ui, "Refresh", false, allowed(Cheat::RefreshCatalogs)).clicked() {
+                    if chip_button(ui, tr("overlay.refresh"), false, allowed(Cheat::RefreshCatalogs)).clicked() {
                         super::feed::request_cheat(Cheat::RefreshCatalogs);
                     }
                 });
@@ -2216,7 +2217,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                 };
                 ui.add(
                     egui::TextEdit::singleline(&mut state.wardrobe_search)
-                        .hint_text(if state.wardrobe_mode_items { tr("Search clothing...") } else { tr("Search outfits...") })
+                        .hint_text(if state.wardrobe_mode_items { tr("overlay.search_clothing") } else { tr("overlay.search_outfits") })
                         .desired_width(search_w),
                 );
                 if state.wardrobe_mode_items {
@@ -2224,12 +2225,12 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                     if selected.is_none() {
                         state.wardrobe_category.clear();
                     }
-                    let cat_text = selected.map_or_else(|| tr("All categories"), |c| c.as_str());
+                    let cat_text = selected.map_or_else(|| tr("overlay.all_categories"), |c| c.as_str());
                     egui::ComboBox::from_id_salt("cheat wardrobe cat")
                         .selected_text(RichText::new(cat_text).size(11.0).color(TEXT))
                         .width(136.0)
                         .show_ui(ui, |ui| {
-                            if ui.selectable_label(state.wardrobe_category.is_empty(), tr("All categories")).clicked() {
+                            if ui.selectable_label(state.wardrobe_category.is_empty(), tr("overlay.all_categories")).clicked() {
                                 state.wardrobe_category.clear();
                             }
                             for cat in &clothing_cat.categories {
@@ -2270,7 +2271,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                         e.name.to_string()
                     }
                 })
-                .unwrap_or_else(|| tr("Load into world & press Refresh").to_owned());
+                .unwrap_or_else(|| tr("overlay.load_into_world_and_press_refresh").to_owned());
 
             // Live Dropdown (auto-equips when picked!)
             let combo_w = (ui.available_width() - 4.0).max(160.0);
@@ -2298,7 +2299,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
             // Live Prev / Next / Equip / Remove row
             ui.horizontal(|ui| {
                 let has_items = !list.is_empty();
-                if chip_button(ui, "‹ Prev", false, equip_ok && has_items).clicked()
+                if chip_button(ui, tr("overlay.prev"), false, equip_ok && has_items).clicked()
                     && let Some(pos) = cur_pos
                 {
                     let next_idx = if pos == 0 { list.len() - 1 } else { pos - 1 };
@@ -2306,7 +2307,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                     *selected_hash = h;
                     super::feed::request_cheat(Cheat::EquipClothing { hash: h, is_outfit });
                 }
-                if chip_button(ui, "Next ›", false, equip_ok && has_items).clicked()
+                if chip_button(ui, tr("overlay.next.link"), false, equip_ok && has_items).clicked()
                     && let Some(pos) = cur_pos
                 {
                     let next_idx = (pos + 1) % list.len();
@@ -2316,10 +2317,10 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let h = *selected_hash;
-                    if chip_button(ui, "Equip", h != 0 && equip_ok, h != 0 && equip_ok).clicked() {
+                    if chip_button(ui, tr("overlay.equip"), h != 0 && equip_ok, h != 0 && equip_ok).clicked() {
                         super::feed::request_cheat(Cheat::EquipClothing { hash: h, is_outfit });
                     }
-                    if chip_button(ui, "Remove", false, h != 0 && remove_ok).clicked() {
+                    if chip_button(ui, tr("overlay.remove"), false, h != 0 && remove_ok).clicked() {
                         super::feed::request_cheat(Cheat::RemoveClothing { hash: h, is_outfit });
                     }
                 });
@@ -2329,7 +2330,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     // ------------------------------------------------------------------------
     // 4. World, Weather Dropdown & Time
     // ------------------------------------------------------------------------
-    section_label(ui, "World · Weather & Time");
+    section_label(ui, tr("overlay.world_weather_and_time"));
 
     let set_weather_ok = allowed(Cheat::SetWeather { index: 0, lock: false });
     let next_weather_ok = allowed(Cheat::NextWeather);
@@ -2341,9 +2342,9 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         .map(|w| w.name.to_string())
         .unwrap_or_else(|| {
             if weather_cat.entries.is_empty() {
-                tr("Waiting for weather table...").to_owned()
+                tr("overlay.waiting_for_weather_table").to_owned()
             } else {
-                ui_format!("Weather #{}", weather_cat.current_to)
+                ui_format!("overlay.weather_number", weather_cat.current_to)
             }
         });
 
@@ -2352,12 +2353,12 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         ui,
         state,
         "cheat.weather_dd",
-        "Weather",
-        Some((if weather_cat.locked { "Locked" } else { "Instant change" }, if weather_cat.locked { ROSE_TEXT } else { DIM })),
+        tr("overlay.weather"),
+        Some((if weather_cat.locked { tr("overlay.locked") } else { tr("overlay.instant_change") }, if weather_cat.locked { ROSE_TEXT } else { DIM })),
         None,
         weather_cat.locked,
         |ui| {
-            if chip_button(ui, "Next", false, next_weather_ok).clicked() {
+            if chip_button(ui, tr("overlay.next"), false, next_weather_ok).clicked() {
                 super::feed::request_cheat(Cheat::NextWeather);
             }
             egui::ComboBox::from_id_salt("cheat weather select")
@@ -2379,7 +2380,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     );
     if weather_active {
         *inspector = InspectorInfo {
-            title: "Weather Control".to_owned(),
+            title: tr("overlay.weather_control").to_owned(),
             body: cheat_description(Cheat::SetWeather { index: 0, lock: false }).to_owned(),
             reset_entry: None,
         };
@@ -2389,8 +2390,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         ui,
         state,
         "cheat.weather_lock",
-        "Lock weather",
-        Some(("Prevents dynamic weather transitions", DIM)),
+        tr("overlay.lock_weather"),
+        Some((tr("overlay.prevents_dynamic_weather_transitions"), DIM)),
         None,
         weather_lock,
         |ui| {
@@ -2407,8 +2408,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     state.weather_lock = weather_lock;
     if lock_active {
         *inspector = InspectorInfo {
-            title: "Lock Weather".to_owned(),
-            body: "Locks the active weather so the game does not cycle away from your chosen preset.".to_owned(),
+            title: tr("overlay.lock_weather.heading").to_owned(),
+            body: tr("overlay.locks_the_active_weather_so_the_game_does_not_cycle").to_owned(),
             reset_entry: None,
         };
     }
@@ -2419,8 +2420,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         ui,
         state,
         "cheat.freeze_time",
-        "Freeze time",
-        Some(("Pauses the in-game clock", DIM)),
+        tr("overlay.freeze_time"),
+        Some((tr("overlay.pauses_the_in_game_clock"), DIM)),
         None,
         frozen,
         |ui| {
@@ -2433,7 +2434,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     );
     if freeze_active {
         *inspector = InspectorInfo {
-            title: "Freeze Time".to_owned(),
+            title: tr("overlay.freeze_time.heading").to_owned(),
             body: cheat_description(Cheat::FreezeTime(false)).to_owned(),
             reset_entry: None,
         };
@@ -2442,7 +2443,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     let time_ok = allowed(Cheat::SetHour(0));
     let mut clock_hour = state.clock_hour;
     let mut clock_minute = state.clock_minute;
-    let time_active = glass_row(ui, state, "cheat.time", "Time presets", None, None, false, |ui| {
+    let time_active = glass_row(ui, state, "cheat.time", tr("overlay.time_presets"), None, None, false, |ui| {
         for (hour, text) in CHEAT_HOURS.into_iter().rev() {
             if chip_button(ui, text, false, time_ok).clicked() {
                 clock_hour = hour;
@@ -2453,13 +2454,13 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     });
     if time_active {
         *inspector = InspectorInfo {
-            title: "Time of Day".to_owned(),
+            title: tr("overlay.time_of_day.heading").to_owned(),
             body: cheat_description(Cheat::SetHour(0)).to_owned(),
             reset_entry: None,
         };
     }
 
-    let exact_time_label = ui_format!("Custom clock  {:02}:{:02}", clock_hour, clock_minute);
+    let exact_time_label = ui_format!("overlay.clock.custom", clock_hour, clock_minute);
     let exact_time_active = glass_row(
         ui,
         state,
@@ -2469,7 +2470,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
         None,
         false,
         |ui| {
-            if chip_button(ui, "Set", false, time_ok).clicked() {
+            if chip_button(ui, tr("overlay.set"), false, time_ok).clicked() {
                 super::feed::request_cheat(Cheat::SetTime {
                     hour: clock_hour,
                     minute: clock_minute,
@@ -2485,8 +2486,8 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
     state.clock_minute = clock_minute;
     if exact_time_active {
         *inspector = InspectorInfo {
-            title: "Custom Clock".to_owned(),
-            body: "Drag to choose any hour (00:00–23:00) and press Set to jump immediately.".to_owned(),
+            title: tr("overlay.custom_clock").to_owned(),
+            body: tr("overlay.drag_to_choose_any_hour_00_00_23_00_and_press_set_to").to_owned(),
             reset_entry: None,
         };
     }
@@ -2498,7 +2499,7 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, inspector: &mut Inspecto
 
 fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &mut MenuState, inspector: &mut InspectorInfo) {
     // 1. Live Telemetry
-    egui::CollapsingHeader::new(RichText::new(tr("LIVE TELEMETRY & MEMORY")).size(10.5).strong().color(ROSE_TEXT))
+    egui::CollapsingHeader::new(RichText::new(tr("overlay.live_telemetry_and_memory")).size(10.5).strong().color(ROSE_TEXT))
         .id_salt("LIVE TELEMETRY & MEMORY")
         .default_open(true)
         .show(ui, |ui| {
@@ -2522,9 +2523,9 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
                 };
                 let (fps, _) = shown_rate(stats);
                 mini(ui, format!("{fps:.0}"), "FPS", fps_color(fps));
-                mini(ui, format!("{:.1}ms", stats.frame_ms), tr("FRAME"), frame_color(stats.frame_ms as f32));
+                mini(ui, format!("{:.1}ms", stats.frame_ms), tr("overlay.frame"), frame_color(stats.frame_ms as f32));
                 mini(ui, format!("{:.0}ms", stats.p90_ms), "P90", frame_color(stats.p90_ms as f32));
-                mini(ui, format!("{:.0}", stats.low1_fps), tr("1% LOW"), fps_color(stats.low1_fps));
+                mini(ui, format!("{:.0}", stats.low1_fps), tr("overlay.1_percent_low"), fps_color(stats.low1_fps));
             });
 
             graph(ui, stats, ui.available_width(), 54.0, true, true);
@@ -2539,14 +2540,14 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
                     ui.set_width((ui.available_width() - 2.0).max(160.0));
                     let [local, capacity] = video_memory_lines(stats.vram_local, stats.vram_dedicated, stats.vram_shared);
                     let vram_pct = stats.vram_local.map_or(0.0, |(u, b)| u as f64 * 100.0 / b.max(1) as f64);
-                    kv(ui, "VRAM", local, share_color(vram_pct, crate::vram::warn_percent() as f64, 100.0));
+                    kv(ui, tr("overlay.vram"), local, share_color(vram_pct, crate::vram::warn_percent() as f64, 100.0));
                     if let Some((_, budget)) = stats.vram_local {
                         stacked_vram_bar(ui, stats.vram_parts, stats.vram_other.unwrap_or(0), budget);
                     }
                     let [rt, tex, buf, bvh] = stats.vram_parts;
                     ui.label(
                         RichText::new(ui_format!(
-                            "RT {:.1}G · Tex {:.1}G · Buf {:.1}G · BVH {:.1}G · Other {}G",
+                            "overlay.telemetry.vram_breakdown",
                             gib(rt),
                             gib(tex),
                             gib(buf),
@@ -2558,8 +2559,8 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
                     );
                     ui.label(RichText::new(capacity).size(10.0).color(FAINT));
                     hairline(ui);
-                    kv(ui, "System RAM", format!("{:.1} / {:.1} GiB", gib(stats.ram_used), gib(stats.ram_total)), TEXT);
-                    kv(ui, "Commit", ui_format!("{:.1} GiB (sys {:.1}/{:.1})", gib(stats.commit), gib(stats.commit_used), gib(stats.commit_total)), DIM);
+                    kv(ui, tr("overlay.system_ram"), format!("{:.1} / {:.1} GiB", gib(stats.ram_used), gib(stats.ram_total)), TEXT);
+                    kv(ui, tr("overlay.commit"), ui_format!("overlay.telemetry.system_memory", gib(stats.commit), gib(stats.commit_used), gib(stats.commit_total)), DIM);
                 });
 
             // Pipeline, Translators & CPU cores
@@ -2570,26 +2571,26 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
                 .inner_margin(Margin::symmetric(10, 7))
                 .show(ui, |ui| {
                     ui.set_width((ui.available_width() - 2.0).max(160.0));
-                    kv(ui, "GPU / Submit", format!("{:.1} / {:.1} ms", stats.card_ms, stats.submit_ms), TEXT);
-                    kv(ui, "Copies / Textures", format!("{:.1} / {:.1} ms", stats.copies_ms, stats.textures_ms), DIM);
+                    kv(ui, tr("overlay.gpu_submit"), format!("{:.1} / {:.1} ms", stats.card_ms, stats.submit_ms), TEXT);
+                    kv(ui, tr("overlay.copies_textures"), format!("{:.1} / {:.1} ms", stats.copies_ms, stats.textures_ms), DIM);
                     if let Some(t) = stats.translators {
-                        kv(ui, "Translators", ui_format!("{:.0} calls ({:.1} ms)", t.calls, t.ms), TEXT);
-                        kv(ui, "Command lists", ui_format!("{:.1} · {:.2} abandoned", t.lists, t.abandoned), DIM);
+                        kv(ui, tr("overlay.translators"), ui_format!("overlay.telemetry.calls_and_time", t.calls, t.ms), TEXT);
+                        kv(ui, tr("overlay.command_lists"), ui_format!("overlay.telemetry.abandoned", t.lists, t.abandoned), DIM);
                         kv(
                             ui,
-                            "Late lists",
-                            ui_format!("{:.1} ({:.1} ms · max {:.1} ms)", t.late_lists, t.late_ms, t.latest_ms),
+                            tr("overlay.late_lists"),
+                            ui_format!("overlay.telemetry.late_submissions", t.late_lists, t.late_ms, t.latest_ms),
                             if t.late_lists >= 1.0 { AMBER } else { DIM },
                         );
                     }
                     let [made, loaded, early] = stats.pipelines;
-                    kv(ui, "Pipelines", ui_format!("{loaded} cached · {made} new · {early} early", loaded = loaded, made = made, early = early), TEXT);
-                    kv(ui, "Shader cache", ui_format!("{} hits · {} misses", stats.shader_cache.0, stats.shader_cache.1), DIM);
+                    kv(ui, tr("overlay.pipelines"), ui_format!("overlay.loaded_cached_made_new_early_early", loaded = loaded, made = made, early = early), TEXT);
+                    kv(ui, tr("overlay.shader_cache"), ui_format!("overlay.hits_misses", stats.shader_cache.0, stats.shader_cache.1), DIM);
                     let q = stats.texture_queue;
-                    kv(ui, "Tex queue", ui_format!("{} due · {} wait · {} partial", q[1], q[2], q[3]), if q[2] > 0 { AMBER } else { DIM });
+                    kv(ui, tr("overlay.tex_queue"), ui_format!("overlay.due_wait_partial", q[1], q[2], q[3]), if q[2] > 0 { AMBER } else { DIM });
                     if !stats.cores_pct.is_empty() {
                         ui.add_space(2.0);
-                        kv(ui, "CPU load", format!("{:.0}%", stats.cpu_pct), share_color(f64::from(stats.cpu_pct), 80.0, 95.0));
+                        kv(ui, tr("overlay.cpu_load"), format!("{:.0}%", stats.cpu_pct), share_color(f64::from(stats.cpu_pct), 80.0, 95.0));
                         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
                         let painter = ui.painter_at(rect);
                         let n = stats.cores_pct.len().max(1);
@@ -2618,9 +2619,9 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
                     .inner_margin(Margin::symmetric(10, 6))
                     .show(ui, |ui| {
                         ui.set_width((ui.available_width() - 2.0).max(160.0));
-                        kv(ui, &name, ui_format!("{age:.0}s ago", age = age), FAINT);
+                        kv(ui, tr(name), ui_format!("overlay.time.seconds_ago", age = age), FAINT);
                         for (k, v) in &rows {
-                            kv(ui, k, tr(v), SUBTEXT);
+                            kv(ui, tr(k), v.as_str(), SUBTEXT);
                         }
                     });
             }
@@ -2628,7 +2629,7 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
 
     // 2. Diagnostic Tools
     ui.add_space(4.0);
-    egui::CollapsingHeader::new(RichText::new(tr("DIAGNOSTIC TOOLS")).size(10.5).strong().color(ROSE_TEXT))
+    egui::CollapsingHeader::new(RichText::new(tr("overlay.diagnostic_tools")).size(10.5).strong().color(ROSE_TEXT))
         .id_salt("DIAGNOSTIC TOOLS")
         .default_open(true)
         .show(ui, |ui| {
@@ -2636,18 +2637,18 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 5.0);
                 for (label, act, enabled) in [
-                    ("Dump Counters", Action::DumpCounters, true),
-                    ("Log VRAM", Action::LogVideoMemory, true),
-                    ("Save Pipelines", Action::SavePipelines, true),
+                    (tr("overlay.dump_counters"), Action::DumpCounters, true),
+                    (tr("overlay.log_vram"), Action::LogVideoMemory, true),
+                    (tr("overlay.save_pipelines"), Action::SavePipelines, true),
                 ] {
                     if chip_button(ui, label, false, enabled).clicked() {
                         actions.push(act);
-                        state.note = Some((ui_format!("{label} — written to log.", label = tr(label)), stats.now));
+                        state.note = Some((ui_format!("overlay.label_written_to_log", label = label), stats.now));
                     }
                 }
-                if cfg!(feature = "diagnostics") && chip_button(ui, "Record Frame", false, record_enabled).clicked() {
+                if cfg!(feature = "diagnostics") && chip_button(ui, tr("overlay.record_frame"), false, record_enabled).clicked() {
                     actions.push(Action::Record);
-                    state.note = Some(("Frame capture queued.".to_owned(), stats.now));
+                    state.note = Some((tr("overlay.frame_capture_queued").to_owned(), stats.now));
                 }
             });
             if let Some((text, at)) = &state.note
@@ -2660,7 +2661,7 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
 
     // 3. Runtime Plumbing (moved out of player UI)
     ui.add_space(4.0);
-    egui::CollapsingHeader::new(RichText::new(tr("STREAMING & PIPELINE PLUMBING")).size(10.5).strong().color(ROSE_TEXT))
+    egui::CollapsingHeader::new(RichText::new(tr("overlay.streaming_and_pipeline_plumbing")).size(10.5).strong().color(ROSE_TEXT))
         .id_salt("STREAMING & PIPELINE PLUMBING")
         .default_open(false)
         .show(ui, |ui| {
@@ -2672,7 +2673,7 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
 
     // 4. Advanced Lighting Stand-in Internals (17 controls tucked cleanly here)
     ui.add_space(4.0);
-    egui::CollapsingHeader::new(RichText::new(tr("LIGHTING STAND-IN INTERNALS (17)")).size(10.5).strong().color(ROSE_TEXT))
+    egui::CollapsingHeader::new(RichText::new(tr("overlay.lighting_stand_in_internals_17")).size(10.5).strong().color(ROSE_TEXT))
         .id_salt("LIGHTING STAND-IN INTERNALS (17)")
         .default_open(false)
         .show(ui, |ui| {
@@ -2704,22 +2705,22 @@ fn dev_tab(ui: &mut egui::Ui, stats: &Stats, actions: &mut Vec<Action>, state: &
     let env = crate::live::environment();
     ui.add_space(4.0);
     egui::CollapsingHeader::new(
-        RichText::new(ui_format!("LAUNCH ENVIRONMENT ({})", env.len())).size(10.5).strong().color(ROSE_TEXT),
+        RichText::new(ui_format!("overlay.launch_environment", env.len())).size(10.5).strong().color(ROSE_TEXT),
     )
     .id_salt("launch environment")
     .default_open(false)
     .show(ui, |ui| {
         if env.is_empty() {
-            ui.label(RichText::new(tr("No VICTORY_* launch variables set.")).size(11.0).color(FAINT));
+            ui.label(RichText::new(tr("overlay.no_victory_launch_variables_set")).size(11.0).color(FAINT));
             return;
         }
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut state.env_filter)
-                    .hint_text(tr("Filter VICTORY_* ..."))
+                    .hint_text(tr("overlay.filter_victory"))
                     .desired_width(220.0),
             );
-            if !state.env_filter.is_empty() && chip_button(ui, "Clear", false, true).clicked() {
+            if !state.env_filter.is_empty() && chip_button(ui, tr("overlay.clear"), false, true).clicked() {
                 state.env_filter.clear();
             }
         });
@@ -2809,7 +2810,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                     if let Some((used, budget)) = stats.vram_local {
                         let pct = used as f64 * 100.0 / budget.max(1) as f64;
                         let col = share_color(pct, crate::vram::warn_percent() as f64, 100.0);
-                        ui.label(RichText::new(ui_format!("{:.1}G VRAM", gib(used))).size(10.5).monospace().color(col));
+                        ui.label(RichText::new(ui_format!("overlay.telemetry.vram_used", gib(used))).size(10.5).monospace().color(col));
                     }
                     ui.label(RichText::new(format!("{:.1} ms", stats.frame_ms)).size(10.5).monospace().color(DIM));
                     let (fps, _) = shown_rate(stats);
@@ -2901,10 +2902,10 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                     ui.set_width((inner.width() - 22.0).max(160.0));
                     ui.set_min_height(inspector_h - 16.0);
                     if info.title.is_empty() {
-                        ui.label(RichText::new(tr("Hover any setting for details · Q / E switch tabs")).size(10.5).color(FAINT));
+                        ui.label(RichText::new(tr("overlay.hover_any_setting_for_details_q_e_switch_tabs")).size(10.5).color(FAINT));
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(tr(&info.title).to_ascii_uppercase()).size(10.0).strong().monospace().color(ROSE_TEXT));
+                            ui.label(RichText::new(info.title.to_ascii_uppercase()).size(10.0).strong().monospace().color(ROSE_TEXT));
                             if let Some(entry_name) = info.reset_entry
                                 && let Some(e) = crate::live::entries().iter().find(|e| e.name() == entry_name)
                                 && e.changed()
@@ -2912,7 +2913,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     if ui
                                         .add(
-                                            egui::Button::new(RichText::new(tr("Reset")).size(10.0).strong().color(TEXT))
+                                            egui::Button::new(RichText::new(tr("overlay.reset")).size(10.0).strong().color(TEXT))
                                                 .fill(GLASS_PANEL_HOVER)
                                                 .stroke(Stroke::new(1.0f32, BORDER_GLASS))
                                                 .corner_radius(2.0)
@@ -2925,7 +2926,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                                 });
                             }
                         });
-                        ui.label(RichText::new(tr(&info.body)).size(11.0).color(DIM));
+                        ui.label(RichText::new(&info.body).size(11.0).color(DIM));
                     }
                 })
                 .response;
@@ -2937,7 +2938,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
             rose_rule(&mut body_ui);
             body_ui.horizontal(|ui| {
                 let cap_badge = short_fps_cap_badge(crate::live::FRAME_INTERVAL_SET.get(), crate::live::FRAME_INTERVAL_MS.get());
-                ui.label(RichText::new(ui_format!("{cap_badge} · F1/ESC close · Q/E tabs", cap_badge = cap_badge)).size(10.0).monospace().color(DIM));
+                ui.label(RichText::new(ui_format!("overlay.menu.shortcuts", cap_badge = cap_badge)).size(10.0).monospace().color(DIM));
 
                 if state.tab == Tab::Graphics {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2945,7 +2946,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                         let settings = super::feed::title_settings();
                         let editable = settings.as_ref().is_some_and(|s| s.edit.is_ok());
                         let pending = state.title_edits.len();
-                        let apply_lbl = if pending > 0 { ui_format!("Apply ({pending})", pending = pending) } else { tr("Apply").to_owned() };
+                        let apply_lbl = if pending > 0 { ui_format!("overlay.apply_pending", pending = pending) } else { tr("overlay.apply").to_owned() };
                         let apply_clicked = chip_button(ui, &apply_lbl, pending > 0, editable).clicked() || (editable && pending > 0 && enter_pressed);
                         if apply_clicked {
                             let changes = if !state.title_edits.is_empty() {
@@ -2956,7 +2957,7 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
                             super::feed::request_title_settings(changes);
                             super::feed::force_title_settings();
                         }
-                        if pending > 0 && chip_button(ui, "Revert", false, true).clicked() {
+                        if pending > 0 && chip_button(ui, tr("overlay.revert"), false, true).clicked() {
                             state.title_edits.clear();
                         }
                     });
@@ -3007,38 +3008,38 @@ pub(crate) fn startup_step(s: &Startup) -> (String, Option<f32>) {
     let pipelines_total = s.pipelines_ready + s.making;
     if s.making > 16 || (s.making > 0 && s.compiled > 0) {
         let progress = (pipelines_total > 0).then(|| s.pipelines_ready as f32 / pipelines_total as f32);
-        return (ui_format!("Compiling pipelines: {} left", s.making), progress);
+        return (ui_format!("overlay.compiling_pipelines_left", s.making), progress);
     }
     if s.shaders_per_s > 20.0 {
         let (hits, translated) = s.shaders;
         let progress = (s.early.1 > 0).then(|| (s.pipelines_ready as f32 / s.early.1 as f32).min(1.0));
         let text = if s.early.1 > 0 {
-            ui_format!("Preparing shaders: {} ready ({translated} translated) · pipelines {} of {}", hits + translated, s.pipelines_ready.min(s.early.1), s.early.1, translated = translated)
+            ui_format!("overlay.startup.shaders_and_pipelines", hits + translated, s.pipelines_ready.min(s.early.1), s.early.1, translated = translated)
         } else {
-            ui_format!("Preparing shaders: {} ready ({translated} translated)", hits + translated, translated = translated)
+            ui_format!("overlay.startup.shaders_ready", hits + translated, translated = translated)
         };
         return (text, progress);
     }
     if s.data_per_s > 1e6 {
-        return (ui_format!("The game is loading its data: {:.0} MB read, {:.0} MB/s", mb(s.data as f64), mb(s.data_per_s)), None);
+        return (ui_format!("overlay.startup.loading_data", mb(s.data as f64), mb(s.data_per_s)), None);
     }
     if s.elapsed < 1.5 && s.draws == 0 && s.shaders == (0, 0) {
-        return (tr("Starting the GPU").to_owned(), None);
+        return (tr("overlay.starting_the_gpu").to_owned(), None);
     }
     if s.shaders == (0, 0) && s.pipelines_ready == 0 {
-        return (tr("Loading the pipeline cache").to_owned(), None);
+        return (tr("overlay.loading_the_pipeline_cache").to_owned(), None);
     }
-    (tr("The game is starting").to_owned(), None)
+    (tr("overlay.the_game_is_starting").to_owned(), None)
 }
 
 /// A line on the caches: warm, or a first start that takes long.
 pub(crate) fn startup_caches(s: &Startup) -> (&'static str, Color32) {
     if s.shaders.1 > 64 || s.compiled > 32 {
-        (tr("First start or a new translator: shaders and pipelines are being made, this can take a few minutes."), AMBER)
+        (tr("overlay.first_start_or_a_new_translator_shaders_and_pipelines"), AMBER)
     } else if s.shaders.0 > 0 || s.pipelines_ready > 0 {
-        (tr("Caches warm: shaders and pipelines from earlier runs."), TEAL)
+        (tr("overlay.caches_warm_shaders_and_pipelines_from_earlier_runs"), TEAL)
     } else {
-        (tr("Reading the caches."), DIM)
+        (tr("overlay.reading_the_caches"), DIM)
     }
 }
 
@@ -3061,7 +3062,7 @@ pub(crate) fn startup_card(ctx: &egui::Context, s: &Startup) {
                     ui.spacing_mut().item_spacing.y = 4.0;
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.label(RichText::new(tr("STARTING RE")).size(11.5).strong().monospace().color(TEXT));
+                        ui.label(RichText::new(tr("overlay.starting_re")).size(11.5).strong().monospace().color(TEXT));
                         ui.label(RichText::new("VI").size(11.5).strong().monospace().color(ROSE));
                         ui.label(RichText::new("CTORY").size(11.5).strong().monospace().color(TEXT));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -3093,7 +3094,7 @@ pub(crate) fn startup_card(ctx: &egui::Context, s: &Startup) {
                     let (hits, translated) = s.shaders;
                     ui.label(
                         RichText::new(ui_format!(
-                            "shaders {} · pipelines {} ready · data {:.1} GB read",
+                            "overlay.startup.shaders_pipelines_bytes",
                             hits + translated,
                             s.pipelines_ready,
                             s.data as f64 / 1e9

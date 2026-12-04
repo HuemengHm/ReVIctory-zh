@@ -228,7 +228,7 @@ impl VehicleEntry {
         needle.is_empty() || Language::ALL.into_iter().any(|lang| {
             victory_core::i18n::with_language(lang, || {
                 self.display_label().to_ascii_lowercase().contains(needle)
-                    || victory_core::i18n::tr(&self.class_name).to_ascii_lowercase().contains(needle)
+                    || victory_core::i18n::tr_in("vehicle_class", &self.class_name).to_ascii_lowercase().contains(needle)
             })
         })
     }
@@ -347,7 +347,7 @@ impl Cheat {
         Cheat::ALL.iter().position(|&c| c == k).unwrap_or(0)
     }
 
-    /// What the menu calls it.
+    /// English action name used in diagnostic logs.
     pub fn label(self) -> &'static str {
         match self {
             Cheat::Heal => "Heal",
@@ -531,12 +531,12 @@ pub fn cheat_outcome(cheat: Cheat, outcome: Outcome, text: Message) {
 pub(crate) fn request_cheat(cheat: Cheat) {
     let refused = |why: Message| cheat_outcome(cheat, Outcome::Refused, why);
     if !cheats_enabled() {
-        return refused("Cheats are off (Switches, Overlay, Cheats tab).".into());
+        return refused("overlay.cheats_are_off_switches_overlay_cheats_tab".into());
     }
     match cheats().each.as_ref().and_then(|each| each.iter().find(|e| e.0 == cheat.kind()).map(|e| e.1.clone())) {
         Some(Ok(())) => {}
         Some(Err(why)) => return refused(why),
-        None => return refused("Not checked yet: the game's code is compared once it is loaded.".into()),
+        None => return refused("overlay.not_checked_yet_the_game_s_code_is_compared_once_it_is".into()),
     }
     let mut queue = CHEAT_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     // A second click on the same kind replaces the value (another hour).
@@ -546,13 +546,13 @@ pub(crate) fn request_cheat(cheat: Cheat) {
     }
     if queue.len() >= CHEAT_QUEUE_MAX {
         drop(queue);
-        return refused("The game has not taken the last ones yet; try again in a moment.".into());
+        return refused("overlay.the_game_has_not_taken_the_last_ones_yet_try_again_in".into());
     }
     queue.push_back((cheat, Instant::now()));
     CHEAT_PENDING.store(true, Relaxed);
     drop(queue);
     tracing::info!(cheat = cheat.label(), "menu: cheat asked for (made by the game's own functions on its update)");
-    cheat_outcome(cheat, Outcome::Waiting, "Asked; waiting for one of the game's threads.".into());
+    cheat_outcome(cheat, Outcome::Waiting, "overlay.asked_waiting_for_one_of_the_game_s_threads".into());
 }
 
 /// Whether a cheat waits (one load: the title's threads ask often).
@@ -586,9 +586,9 @@ pub fn take_cheat_request() -> Option<Cheat> {
 
 /// The cheats that wait, each said refused with `why` (the tab was turned
 /// off before the game took them).
-pub fn drop_cheat_requests(why: &str) {
+pub fn drop_cheat_requests(reason_id: &str) {
     while let Some(cheat) = take_cheat_request() {
-        cheat_outcome(cheat, Outcome::Refused, Message::new(|| victory_core::i18n::tr(why).to_owned()));
+        cheat_outcome(cheat, Outcome::Refused, Message::new(|| victory_core::i18n::tr(reason_id).to_owned()));
     }
 }
 
@@ -604,7 +604,7 @@ pub(crate) fn request_title_settings(changes: Vec<(&'static str, u32)>) {
     *ASKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     FORCE.store(true, Relaxed);
     PENDING.store(true, Relaxed);
-    title_settings_outcome(Outcome::Waiting, "Applying on the game's next frame...".into());
+    title_settings_outcome(Outcome::Waiting, "overlay.applying_on_the_game_s_next_frame".into());
 }
 
 /// The menu's "Force apply": the waiting change may be made at the next
@@ -619,7 +619,7 @@ pub(crate) fn force_title_settings() {
     if PENDING.load(Relaxed) {
         tracing::info!("menu: the waiting change of the title's quality levels is forced (made at the title's next call into ours, on its frame or input thread)");
         FORCE.store(true, Relaxed);
-        title_settings_outcome(Outcome::Waiting, "Forced; making it at the game's next frame.".into());
+        title_settings_outcome(Outcome::Waiting, "overlay.forced_making_it_at_the_game_s_next_frame".into());
     }
 }
 
@@ -680,7 +680,7 @@ mod tests {
         }];
         let clothes = [ClothingEntry {
             hash: 1,
-            name: victory_core::message_format!("Outfit #{:03} ({hash:#010x})", 1, hash = 1),
+            name: victory_core::message_format!("runtime.wardrobe.unnamed_outfit", 1, hash = 1),
             category: Message::context("clothing", "Tops"),
             category_hash: 2,
             is_outfit: false,
@@ -709,7 +709,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].2, vec![("b".to_string(), "2".to_string())]);
 
-        publish("test telemetry", vec![("rate".into(), victory_core::message_format!("{:.1} a second", 24.0))]);
+        publish("test telemetry", vec![("rate".into(), victory_core::message_format!("runtime.streaming.frame_rate", 24.0))]);
         let rate = |lang| victory_core::i18n::with_language(lang, || {
             sections().into_iter().find(|s| s.0 == "test telemetry").unwrap().2[0].1.clone()
         });
@@ -809,7 +809,7 @@ mod tests {
         assert!(!cheats_pending());
         assert_eq!(last_outcome(Cheat::WantedDown), Some((Outcome::Refused, "Cheats were turned off.".to_owned())));
 
-        cheat_outcome(Cheat::RepairVehicle, Outcome::Applied, victory_core::message_format!("Repaired vehicle ({parts} parts).", parts = 3));
+        cheat_outcome(Cheat::RepairVehicle, Outcome::Applied, Message::new(|| victory_core::plural_format!("runtime.vehicle.repaired", 3)));
         for (lang, expected) in [
             (Language::English, "Repaired vehicle (3 parts)."),
             (Language::SimplifiedChinese, "载具已修复，共修复 3 个部件。"),

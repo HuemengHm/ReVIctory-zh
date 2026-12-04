@@ -91,9 +91,9 @@ impl PagefileInfo {
                 fmt_gb(self.configured_initial_mb)
             }
         } else if self.system_managed {
-            tr("System managed").to_owned()
+            tr("launcher.system_managed").to_owned()
         } else {
-            tr("Disabled / custom").to_owned()
+            tr("launcher.disabled_custom").to_owned()
         }
     }
 
@@ -294,7 +294,7 @@ fn apply_elevated(hwnd: HWND, drive: &str, init_mb: u64, max_mb: u64) -> ApplyOu
         .map_or(0, |d| d.as_nanos());
     let script_path: PathBuf = std::env::temp_dir().join(format!("revictory-pagefile-{}-{stamp}.ps1", std::process::id()));
     if let Err(e) = std::fs::write(&script_path, script) {
-        return ApplyOutcome::Failed(ui_format!("Could not write temporary setup script: {e}", e = e));
+        return ApplyOutcome::Failed(ui_format!("launcher.could_not_write_temporary_setup_script_e", e = e));
     }
 
     let ps_exe = std::env::var("SystemRoot")
@@ -327,7 +327,7 @@ fn apply_elevated(hwnd: HWND, drive: &str, init_mb: u64, max_mb: u64) -> ApplyOu
         if err == ERROR_CANCELLED {
             ApplyOutcome::Cancelled
         } else {
-            ApplyOutcome::Failed(ui_format!("Windows could not start elevated setup (error {err}).", err = err))
+            ApplyOutcome::Failed(ui_format!("launcher.windows_could_not_start_elevated_setup_error_err", err = err))
         }
     } else if sei.hProcess.is_null() {
         ApplyOutcome::Applied
@@ -342,7 +342,7 @@ fn apply_elevated(hwnd: HWND, drive: &str, init_mb: u64, max_mb: u64) -> ApplyOu
         if exit_code == 0 {
             ApplyOutcome::Applied
         } else {
-            ApplyOutcome::Failed(ui_format!("Elevated setup exited with code {exit_code}.", exit_code = exit_code))
+            ApplyOutcome::Failed(ui_format!("launcher.elevated_setup_exited_with_code_exit_code", exit_code = exit_code))
         }
     };
 
@@ -355,52 +355,43 @@ pub(super) fn open_windows_virtual_memory() {
     let _ = Command::new("SystemPropertiesPerformance.exe").spawn();
 }
 
-const MANUAL_STEPS: &str = "\
-1. Click the 'Advanced' tab at the top.\r\n\
-2. Under 'Virtual memory', click 'Change...'.\r\n\
-3. Uncheck 'Automatically manage paging file size for all drives'.\r\n\
-4. Select a drive with at least 40–56 GB free, choose 'Custom size':\r\n\
-   • Initial size (MB): 32768\r\n\
-   • Maximum size (MB): 49152\r\n\
-5. Click 'Set', then 'OK', and restart Windows.";
-
 /// Runs the interactive pagefile guidance / automated setup flow.
-/// Returns the source label for the status message if the launcher status line should update.
+/// Returns the message ID for the status message if the launcher status line should update.
 pub(super) fn assist(hwnd: HWND, info: &PagefileInfo) -> Option<&'static str> {
     match info.health() {
         PagefileHealth::Ok => {
             let msg = ui_format!(
-                "Your Windows pagefile is {} (configured: {}), which already meets the 32 GB+ recommendation.\r\n\r\nWould you like to open Windows Virtual Memory settings anyway?",
+                "launcher.pagefile.already_configured",
                 info.live_gb_text(),
                 info.configured_text(),
             );
-            if message_box(hwnd, &msg, tr("ReVIctory — Pagefile Check"), MB_YESNO | MB_ICONINFORMATION) == IDYES {
+            if message_box(hwnd, &msg, tr("launcher.re_victory_pagefile_check"), MB_YESNO | MB_ICONINFORMATION) == IDYES {
                 open_windows_virtual_memory();
-                return Some("Opened Windows Virtual Memory settings.");
+                return Some("launcher.opened_windows_virtual_memory_settings");
             }
             None
         }
         PagefileHealth::PendingReboot => {
             let msg = ui_format!(
-                "Your pagefile is configured to {} (currently {} active).\r\n\r\nRestart Windows for the new pagefile size to take effect.\r\n\r\nWould you like to open Windows Virtual Memory settings to review it?",
+                "launcher.pagefile.restart_prompt",
                 info.configured_text(),
                 info.live_gb_text(),
             );
-            if message_box(hwnd, &msg, tr("ReVIctory — Restart Required"), MB_YESNO | MB_ICONINFORMATION) == IDYES {
+            if message_box(hwnd, &msg, tr("launcher.re_victory_restart_required"), MB_YESNO | MB_ICONINFORMATION) == IDYES {
                 open_windows_virtual_memory();
-                return Some("Opened Windows Virtual Memory settings.");
+                return Some("launcher.opened_windows_virtual_memory_settings");
             }
             None
         }
         PagefileHealth::Low => {
             if let Some((init_mb, max_mb)) = info.recommended_target() {
                 let target_desc = if max_mb > init_mb {
-                    ui_format!("{} initial / {} max ({init_mb}–{max_mb} MB)", fmt_gb(init_mb), fmt_gb(max_mb), init_mb = init_mb, max_mb = max_mb)
+                    ui_format!("launcher.initial_max_init_mb_max_mb_mb", fmt_gb(init_mb), fmt_gb(max_mb), init_mb = init_mb, max_mb = max_mb)
                 } else {
-                    ui_format!("{} fixed ({init_mb} MB)", fmt_gb(init_mb), init_mb = init_mb)
+                    ui_format!("launcher.fixed_init_mb_mb", fmt_gb(init_mb), init_mb = init_mb)
                 };
                 let msg = ui_format!(
-                    "Your Windows pagefile is currently {} ({}, {} RAM detected).\r\n\r\nThe title needs a 32 GB+ pagefile to give Windows enough commit memory — below 32 GB, you can get repeated 1.5s stutter spikes and out-of-memory crashes.\r\n\r\nWould you like ReVIctory to configure {}\\pagefile.sys to {target_desc} automatically?\r\n({} free on {})\r\n\r\n• Yes — Set it automatically now (asks for Admin UAC; PC restart required)\r\n• No — Open Windows Virtual Memory settings with manual steps\r\n• Cancel — Do nothing",
+                    "launcher.pagefile.setup_prompt",
                     info.live_gb_text(),
                     info.configured_text(),
                     fmt_gb(info.phys_mb),
@@ -408,46 +399,46 @@ pub(super) fn assist(hwnd: HWND, info: &PagefileInfo) -> Option<&'static str> {
                     fmt_gb(info.free_mb),
                     info.drive, target_desc = target_desc
                 );
-                match message_box(hwnd, &msg, tr("ReVIctory — Low Pagefile Warning"), MB_YESNOCANCEL | MB_ICONWARNING) {
+                match message_box(hwnd, &msg, tr("launcher.re_victory_low_pagefile_warning"), MB_YESNOCANCEL | MB_ICONWARNING) {
                     IDYES => match apply_elevated(hwnd, &info.drive, init_mb, max_mb) {
                         ApplyOutcome::Applied => {
                             let done = ui_format!(
-                                "Pagefile configured to {target_desc} on {}\\pagefile.sys.\r\n\r\nPlease restart Windows before playing so the new commit limit takes effect.",
+                                "launcher.pagefile.configured",
                                 info.drive, target_desc = target_desc
                             );
-                            message_box(hwnd, &done, tr("ReVIctory — Pagefile Configured"), MB_OK | MB_ICONINFORMATION);
-                            Some("Pagefile set to 32 GB+ — restart Windows to apply.")
+                            message_box(hwnd, &done, tr("launcher.re_victory_pagefile_configured"), MB_OK | MB_ICONINFORMATION);
+                            Some("launcher.pagefile_set_to_32_gb_restart_windows_to_apply")
                         }
-                        ApplyOutcome::Cancelled => Some("Pagefile setup cancelled (Admin prompt declined)."),
+                        ApplyOutcome::Cancelled => Some("launcher.pagefile_setup_cancelled_admin_prompt_declined"),
                         ApplyOutcome::Failed(err) => {
                             let fail = ui_format!(
-                                "{err}\r\n\r\nWould you like to open Windows Virtual Memory settings to set it manually?", err = err
+                                "launcher.pagefile.manual_prompt", err = err
                             );
-                            if message_box(hwnd, &fail, tr("ReVIctory — Pagefile Setup Failed"), MB_YESNO | MB_ICONWARNING) == IDYES {
+                            if message_box(hwnd, &fail, tr("launcher.re_victory_pagefile_setup_failed"), MB_YESNO | MB_ICONWARNING) == IDYES {
                                 open_windows_virtual_memory();
-                                message_box(hwnd, tr(MANUAL_STEPS), tr("ReVIctory — Manual Pagefile Steps"), MB_OK | MB_ICONINFORMATION);
+                                message_box(hwnd, tr("launcher.pagefile.manual_steps"), tr("launcher.re_victory_manual_pagefile_steps"), MB_OK | MB_ICONINFORMATION);
                             }
-                            Some("Automatic pagefile setup failed.")
+                            Some("launcher.automatic_pagefile_setup_failed")
                         }
                     },
                     IDNO => {
                         open_windows_virtual_memory();
-                        message_box(hwnd, tr(MANUAL_STEPS), tr("ReVIctory — Manual Pagefile Steps"), MB_OK | MB_ICONINFORMATION);
-                        Some("Opened Windows Virtual Memory settings.")
+                        message_box(hwnd, tr("launcher.pagefile.manual_steps"), tr("launcher.re_victory_manual_pagefile_steps"), MB_OK | MB_ICONINFORMATION);
+                        Some("launcher.opened_windows_virtual_memory_settings")
                     }
                     _ => None,
                 }
             } else {
                 let msg = ui_format!(
-                    "Your Windows pagefile is currently {} (32 GB+ recommended to prevent stutter and crashes).\r\n\r\nDrive {} only has {} free, so automatic setup was skipped to keep at least 8 GB free on your OS drive.\r\n\r\nWould you like to open Windows Virtual Memory settings so you can place a 32–48 GB pagefile on another drive?",
+                    "launcher.pagefile.insufficient_space",
                     info.live_gb_text(),
                     info.drive,
                     fmt_gb(info.free_mb),
                 );
-                if message_box(hwnd, &msg, tr("ReVIctory — Low Pagefile & Disk Space"), MB_YESNO | MB_ICONWARNING) == IDYES {
+                if message_box(hwnd, &msg, tr("launcher.re_victory_low_pagefile_and_disk_space"), MB_YESNO | MB_ICONWARNING) == IDYES {
                     open_windows_virtual_memory();
-                    message_box(hwnd, tr(MANUAL_STEPS), tr("ReVIctory — Manual Pagefile Steps"), MB_OK | MB_ICONINFORMATION);
-                    return Some("Opened Windows Virtual Memory settings.");
+                    message_box(hwnd, tr("launcher.pagefile.manual_steps"), tr("launcher.re_victory_manual_pagefile_steps"), MB_OK | MB_ICONINFORMATION);
+                    return Some("launcher.opened_windows_virtual_memory_settings");
                 }
                 None
             }

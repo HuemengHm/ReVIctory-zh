@@ -456,7 +456,7 @@ pub fn use_host_dir(dir: &Path) -> Result<(), String> {
         version,
         "FidelityFX: selected PC upscaler (in place of the title's console FidelityFX)"
     );
-    victory_gpu::overlay::set_upscaler(message_format!("AMD FSR {} (PC FidelityFX)", version));
+    victory_gpu::overlay::set_upscaler(message_format!("gpu_status.amd_fsr_pc_fidelity_fx", version));
     // FSR frame generation, if asked for (VICTORY_FSR_FRAMEGEN): its DLL from
     // the same folder; without it, upscaling only (said which file to copy).
     victory_gpu::framegen::use_dir(dir);
@@ -1166,7 +1166,7 @@ extern "C" fn ffxDispatch(context: *mut *mut c_void, desc: *mut Header) -> u32 {
         if changed && code == OK {
             let name = other.as_ref().map_or(host.provider_name.as_str(), |(_, name)| name.as_str());
             victory_gpu::overlay::set_upscaler(message_format!(
-                "AMD FSR {} (PC FidelityFX) · {}×{} → {}×{}",
+                "gpu_status.amd_fsr_pc_fidelity_fx_x_to_x",
                 name, dispatch.render_size[0], dispatch.render_size[1], output_size[0], output_size[1]
             ));
         }
@@ -1441,7 +1441,7 @@ fn record_dispatch(
                 jitter = ?dispatch.jitter, motion_vector_scale = ?dispatch.motion_scale,
                 "FidelityFX recorded the title's temporal dispatch");
             victory_gpu::overlay::set_upscaler(message_format!(
-                "AMD FSR {} (PC FidelityFX) · {}×{} → {}×{}",
+                "gpu_status.amd_fsr_pc_fidelity_fx_x_to_x",
                 host.provider_name,
                 dispatch.render_size[0],
                 dispatch.render_size[1],
