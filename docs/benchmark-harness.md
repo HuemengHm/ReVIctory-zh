@@ -9,7 +9,7 @@
 Launch the game in bookmark mode, walk or drive to heavy areas (e.g., dense downtown, sunset traffic, beach, interiors), and press **`F9`** at each spot:
 
 ```powershell
-scripts\bench.ps1 -Exe C:\Games\GTA6\game_scarlett_master.exe -Bookmark
+scripts\bench.ps1 -Exe C:\path\to\your\title.exe -Bookmark
 ```
 
 Each `F9` press reads the player's live world position and heading (`PLAYER_PED` / `PLAYER_VEHICLE` packed sector transform at `+0x70` and forward vector at `+0x50`) and appends a `[[spot]]` entry to:
@@ -23,7 +23,7 @@ Each `F9` press reads the player's live world position and heading (`PLAYER_PED`
 ### 2. Run the Full Automated Benchmark (Idle + Noclip Cruise in One Run)
 
 ```powershell
-scripts\bench.ps1 -Exe C:\Games\GTA6\game_scarlett_master.exe
+scripts\bench.ps1 -Exe C:\path\to\your\title.exe
 ```
 
 What happens automatically:

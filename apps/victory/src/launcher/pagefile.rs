@@ -1,6 +1,6 @@
 //! Windows pagefile (virtual memory) detection and guided setup helper.
 //!
-//! GTA VI reserves and commits large graphics/streaming heaps; when Windows'
+//! The title reserves and commits large graphics/streaming heaps; when Windows'
 //! total commit limit is tight (e.g., 32 GB RAM with a small 4–8 GB pagefile),
 //! `VICTORY_COMMIT_VALVE` trips repeatedly and forces multi-second texture
 //! evictions or out-of-memory crashes. A 32 GB+ pagefile gives Windows the
@@ -370,7 +370,7 @@ pub(super) fn assist(hwnd: HWND, info: &PagefileInfo) -> Option<&'static str> {
     match info.health() {
         PagefileHealth::Ok => {
             let msg = ui_format!(
-                "Your Windows pagefile is {} (configured: {}), which already meets the 32 GB+ recommendation for GTA VI.\r\n\r\nWould you like to open Windows Virtual Memory settings anyway?",
+                "Your Windows pagefile is {} (configured: {}), which already meets the 32 GB+ recommendation.\r\n\r\nWould you like to open Windows Virtual Memory settings anyway?",
                 info.live_gb_text(),
                 info.configured_text(),
             );
@@ -400,7 +400,7 @@ pub(super) fn assist(hwnd: HWND, info: &PagefileInfo) -> Option<&'static str> {
                     ui_format!("{} fixed ({init_mb} MB)", fmt_gb(init_mb), init_mb = init_mb)
                 };
                 let msg = ui_format!(
-                    "Your Windows pagefile is currently {} ({}, {} RAM detected).\r\n\r\nGTA VI needs a 32 GB+ pagefile to give Windows enough commit memory — below 32 GB, you can get repeated 1.5s stutter spikes and out-of-memory crashes.\r\n\r\nWould you like ReVIctory to configure {}\\pagefile.sys to {target_desc} automatically?\r\n({} free on {})\r\n\r\n• Yes — Set it automatically now (asks for Admin UAC; PC restart required)\r\n• No — Open Windows Virtual Memory settings with manual steps\r\n• Cancel — Do nothing",
+                    "Your Windows pagefile is currently {} ({}, {} RAM detected).\r\n\r\nThe title needs a 32 GB+ pagefile to give Windows enough commit memory — below 32 GB, you can get repeated 1.5s stutter spikes and out-of-memory crashes.\r\n\r\nWould you like ReVIctory to configure {}\\pagefile.sys to {target_desc} automatically?\r\n({} free on {})\r\n\r\n• Yes — Set it automatically now (asks for Admin UAC; PC restart required)\r\n• No — Open Windows Virtual Memory settings with manual steps\r\n• Cancel — Do nothing",
                     info.live_gb_text(),
                     info.configured_text(),
                     fmt_gb(info.phys_mb),

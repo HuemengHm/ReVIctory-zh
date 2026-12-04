@@ -128,13 +128,13 @@ Run with `scripts/play.ps1`:
 
 ```powershell
 # All 29 surgically recompiled functions + readback mode 2 (fastest)
-.\scripts\play.ps1 -Exe "C:\Games\GTA6\game_scarlett_master.exe" -Log -More @{VICTORY_RECOMP='2'}
+.\scripts\play.ps1 -Exe "C:\path\to\your\title.exe" -Log -More @{VICTORY_RECOMP='2'}
 
 # Conservative readback mode 1 with all 29 functions
-.\scripts\play.ps1 -Exe "C:\Games\GTA6\game_scarlett_master.exe" -Log -More @{VICTORY_RECOMP='1'}
+.\scripts\play.ps1 -Exe "C:\path\to\your\title.exe" -Log -More @{VICTORY_RECOMP='1'}
 
 # A/B isolate Milestone 4 alloc/lod toggles if needed
-.\scripts\play.ps1 -Exe "C:\Games\GTA6\game_scarlett_master.exe" -Log -More @{VICTORY_RECOMP='2'; VICTORY_RECOMP_ALLOC='0'}
+.\scripts\play.ps1 -Exe "C:\path\to\your\title.exe" -Log -More @{VICTORY_RECOMP='2'; VICTORY_RECOMP_ALLOC='0'}
 ```
 
 Look for these log lines (logged at startup and **every 5 seconds live** via the GPU meter):
